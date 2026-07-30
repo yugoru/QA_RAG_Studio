@@ -18,6 +18,14 @@ Backend ещё стартует или упал: `docker compose ps`,
 `docker compose logs backend`. Без Docker — проверьте, что uvicorn
 запущен на порту 8000 и `BACKEND_URL` не переопределён.
 
+**`sqlite3.OperationalError: disk I/O error` при старте в Docker.**
+SQLite требует файловых блокировок, которых нет на bind-mount томах Docker
+Desktop (Windows/macOS). Поэтому `storage` в docker-compose.yml — именованный
+volume (`app-storage`), а не папка проекта; не меняйте его на `./storage`.
+Заглянуть в данные: `docker compose exec backend ls -la /app/storage`.
+Вне Docker дополнительно работает автоматический откат WAL → DELETE-журнал
+на экзотических файловых системах.
+
 **Приложение не стартует после правки настроек.**
 Сломан `storage/settings.json` (ручная правка?). Удалите файл — вернутся
 дефолты из `config/settings.default.json`.

@@ -24,8 +24,12 @@ services:
       DOCUMENTS_DIR: /app/documents
       HF_HOME: /data/hf-cache
     volumes:
-      - ./storage:/app/storage       # SQLite + Chroma — данные переживают перезапуск
-      - ./documents:/app/documents   # загруженные файлы
+      # storage — ИМЕНОВАННЫЙ volume, а не папка проекта: SQLite и Chroma
+      # требуют файловых блокировок, которые не работают на bind-mount
+      # томах Docker Desktop (Windows/macOS). Данные переживают перезапуск;
+      # заглянуть внутрь: docker compose exec backend ls /app/storage
+      - app-storage:/app/storage
+      - ./documents:/app/documents   # загруженные файлы (обычные, без БД)
       - hf-cache:/data/hf-cache      # кэш моделей эмбеддингов (скачиваются один раз)
     healthcheck:
       test: ["CMD", "python", "-c",
@@ -59,5 +63,6 @@ services:
       - ollama-models:/root/.ollama  # скачанные модели переживают перезапуск
 
 volumes:
+  app-storage:
   hf-cache:
   ollama-models:
