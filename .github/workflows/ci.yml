@@ -1,0 +1,27 @@
+# CI: линтер + тесты. Без моделей, без ключей, без сети в тестах —
+# всё работает на FakeLLM и FakeEmbedder.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Установка uv
+        uses: astral-sh/setup-uv@v3
+
+      - name: Установка зависимостей (без ML-стека)
+        run: uv sync --group dev
+
+      - name: Линтер
+        run: uv run ruff check .
+
+      - name: Тесты
+        run: uv run pytest -v
