@@ -250,12 +250,12 @@ def resolve_llm_connection(config: LLMSettings, secrets: Secrets) -> tuple[str, 
 # ──────────────────────────────────────────────────────────────────────
 
 
-def _deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]:
+def deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]:
     """Рекурсивно наложить override на base (не изменяя аргументы)."""
     result = dict(base)
     for key, value in override.items():
         if isinstance(value, dict) and isinstance(result.get(key), dict):
-            result[key] = _deep_merge(result[key], value)
+            result[key] = deep_merge(result[key], value)
         else:
             result[key] = value
     return result
@@ -271,7 +271,7 @@ def load_config(config_dir: Path, storage_dir: Path) -> AppConfig:
 
     user_path = storage_dir / "settings.json"
     if user_path.exists():
-        data = _deep_merge(data, json.loads(user_path.read_text(encoding="utf-8")))
+        data = deep_merge(data, json.loads(user_path.read_text(encoding="utf-8")))
 
     return AppConfig.model_validate(data)
 

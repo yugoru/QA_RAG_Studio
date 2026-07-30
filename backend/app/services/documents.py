@@ -45,11 +45,17 @@ class DocumentService:
         vector_store: VectorStore,
         paths: AppPaths,
         registry: LoaderRegistry,
+        on_index_change=None,  # колбэк «индекс изменился» (перестроить BM25)
     ):
         self.db = db
         self.vector_store = vector_store
         self.paths = paths
         self.registry = registry
+        self.on_index_change = on_index_change
+
+    def _notify_index_change(self) -> None:
+        if self.on_index_change is not None:
+            self.on_index_change()
 
     # ── загрузка ─────────────────────────────────────────────────────
 
@@ -223,3 +229,4 @@ class DocumentService:
         stored = Path(doc["stored_path"])
         if stored.exists():
             stored.unlink()
+        self._notify_index_change()

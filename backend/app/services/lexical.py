@@ -36,6 +36,7 @@ class LexicalIndex:
         # Параллельные списки: чанк i в корпусе ↔ метаданные i
         self._chunk_ids: list[str] = []
         self._chunk_meta: list[dict] = []
+        self._chunk_words: list[set[str]] = []
 
     def mark_dirty(self) -> None:
         """Сообщить, что чанки изменились — индекс перестроится при следующем поиске."""
@@ -57,6 +58,11 @@ class LexicalIndex:
                 for c in chunks
             ]
             corpus = [tokenize(c["text"]) for c in chunks]
+            # Множества слов каждого чанка: ими проверяем, что чанк вообще
+            # содержит слова запроса (BM25-score на крошечном корпусе может
+            # быть отрицательным из-за сглаживания IDF — это не значит,
+            # что совпадения нет)
+            self._chunk_words = [set(tokens) for tokens in corpus]
             self._bm25 = BM25Okapi(corpus) if corpus else None
             self._dirty = False
             logger.info("BM25-индекс перестроен: {} чанков", len(chunks))
@@ -74,11 +80,13 @@ class LexicalIndex:
         if self._bm25 is None:
             return []
 
-        scores = self._bm25.get_scores(tokenize(query))
+        query_tokens = tokenize(query)
+        scores = self._bm25.get_scores(query_tokens)
+        query_words = set(query_tokens)
 
         results: list[tuple[str, float]] = []
         for index, score in enumerate(scores):
-            if score <= 0:
+            if not (query_words & self._chunk_words[index]):
                 continue  # ни одного слова запроса в чанке
             meta = self._chunk_meta[index]
             if collection and meta["collection"] != collection:
