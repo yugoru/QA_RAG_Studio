@@ -59,6 +59,7 @@ target-version = "py312"
 select = ["E", "F", "W", "I", "UP", "B", "SIM"]
 ignore = [
     "SIM108", # тернарники не всегда читаемее для новичков
+    "SIM105", # явный try/except/pass с комментарием понятнее contextlib.suppress
 ]
 
 [tool.pytest.ini_options]
