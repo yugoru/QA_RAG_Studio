@@ -31,6 +31,15 @@ with st.sidebar:
         collections = []
     collection_choice = st.selectbox("Коллекция", ["— все —", *collections])
     collection = None if collection_choice == "— все —" else collection_choice
+    source_labels = {
+        "generic": "Документы", "api": "OpenAPI", "jira": "Jira",
+        "confluence": "Confluence", "code": "Код", "scan": "Сканы",
+    }
+    source_choice = st.selectbox(
+        "Тип источника", ["— все —", *source_labels],
+        format_func=lambda s: source_labels.get(s, s),
+    )
+    source_type = None if source_choice == "— все —" else source_choice
     top_k = st.slider("top_k (сколько чанков)", 1, 20, 5)
     threshold = st.number_input(
         "Порог score (0 = выключен)", min_value=0.0, max_value=1.0, value=0.0, step=0.05,
@@ -53,7 +62,7 @@ with st.sidebar:
 query = st.text_input("Запрос", placeholder="Например: какие баги связаны с оплатой?")
 
 if query:
-    filters = {"collection": collection}
+    filters = {"collection": collection, "source_type": source_type}
     columns = st.columns(3)
     mode_info = [
         ("bm25", "🔤 BM25 (лексический)",

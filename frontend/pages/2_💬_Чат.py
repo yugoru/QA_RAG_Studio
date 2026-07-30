@@ -33,6 +33,14 @@ with st.sidebar:
         help="Тот же вопрос уйдёт той же модели БЕЗ найденных документов — "
              "наглядно видно, что даёт RAG.",
     )
+    try:
+        exported_dialogue = client.export_history("ui-chat")
+        st.download_button(
+            "⬇️ Экспорт диалога (Markdown)", exported_dialogue,
+            file_name="dialog.md", use_container_width=True,
+        )
+    except APIError:
+        pass
     if st.button("🧹 Очистить диалог", use_container_width=True):
         st.session_state["chat_messages"] = []
         try:
