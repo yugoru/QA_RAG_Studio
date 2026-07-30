@@ -105,9 +105,11 @@ class FakeLLM:
             if question_part.lower() in full_prompt.lower():
                 return canned
 
-        # Ищем фрагменты вида "[1] ..." и вопрос "Вопрос: ..."
+        # Ищем фрагменты вида "[1] ..." — только в части ДО строки "Вопрос:",
+        # иначе слова вопроса «просочатся» в текст последнего фрагмента
+        context_part = full_prompt.split("\nВопрос:")[0]
         fragments = re.findall(r"^\[(\d+)\][^\n]*\n(.*?)(?=\n\[\d+\]|\Z)",
-                               full_prompt, re.DOTALL | re.MULTILINE)
+                               context_part, re.DOTALL | re.MULTILINE)
         question_match = re.search(r"Вопрос:\s*(.+)", full_prompt)
         question = question_match.group(1) if question_match else last_user
 
