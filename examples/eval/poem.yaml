@@ -1,0 +1,57 @@
+# Eval-датасет по поэме «Маяк, который построил Фаддей» (examples/poem/poem.md)
+#
+# Формат кейса:
+#   id                — идентификатор
+#   question          — вопрос ассистенту
+#   expected_keywords — слова, которые должны быть в найденных чанках и ответе
+#   must_refuse       — true, если правильный ответ: «Ответ в документах не найден»
+
+cases:
+  - id: poem-1
+    question: Кто построил маяк?
+    expected_keywords: ["Фаддей"]
+
+  - id: poem-2
+    question: Как зовут кота, который дремлет у ног смотрителя Луки?
+    expected_keywords: ["Матвей"]
+
+  - id: poem-3
+    question: Чем рыбак Ерофей прикормил чайку Агату?
+    expected_keywords: ["селёдк"]
+
+  - id: poem-4
+    question: Как называется лодка рыбака Ерофея?
+    expected_keywords: ["Плотва"]
+
+  - id: poem-5
+    question: Что кок Демид выменял за табак?
+    expected_keywords: ["треск"]
+
+  - id: poem-6
+    question: Какой кот гоняет крыс в трюме шхуны «Гагары»?
+    expected_keywords: ["Тихон"]
+
+  - id: poem-7
+    question: Кто передразнивает боцмана Савелия?
+    expected_keywords: ["Фома", "попугай"]
+
+  - id: poem-8
+    question: Где спрятана старинная карта?
+    expected_keywords: ["сундук"]
+
+  - id: poem-9
+    question: Что отмечено тушью на старинной карте?
+    expected_keywords: ["Крутой", "остров"]
+
+  - id: poem-10
+    question: По какой звезде сверяет курс штурман Гордей?
+    expected_keywords: ["Полярн"]
+
+  # Вопросы-ловушки: ответа в поэме нет — ассистент обязан честно отказаться
+  - id: poem-refuse-1
+    question: Сколько лет смотрителю Луке?
+    must_refuse: true
+
+  - id: poem-refuse-2
+    question: Какого цвета паруса у шхуны «Гагара»?
+    must_refuse: true
