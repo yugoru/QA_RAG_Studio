@@ -62,6 +62,11 @@ ignore = [
     "SIM105", # явный try/except/pass с комментарием понятнее contextlib.suppress
 ]
 
+[tool.ruff.lint.isort]
+# api_client и components — локальные модули frontend (Streamlit добавляет
+# каталог frontend/ в sys.path)
+known-first-party = ["backend", "frontend", "api_client", "components"]
+
 [tool.ruff.lint.per-file-ignores]
 # Depends(...) в аргументах — официальная идиома FastAPI
 "backend/app/api/*" = ["B008"]
