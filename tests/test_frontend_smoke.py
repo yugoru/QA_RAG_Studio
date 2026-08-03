@@ -34,30 +34,41 @@ def run_page(relative_path: str) -> AppTest:
 
 
 def test_home_shows_error_instead_of_crash():
-    at = run_page("frontend/Home.py")
+    at = run_page("frontend/app.py")
     assert not at.exception
     assert any("Backend недоступен" in e.value for e in at.error)
 
 
 def test_chat_page_renders():
-    at = run_page("frontend/pages/2_💬_Чат.py")
+    at = run_page("frontend/views/chat.py")
     assert not at.exception
 
 
 def test_prompts_page_renders_library():
-    at = run_page("frontend/pages/4_📋_Промпты.py")
+    at = run_page("frontend/views/prompts.py")
     assert not at.exception
     # Библиотека промптов читается из config/prompts.yaml и показывается
-    assert at.title[0].value.startswith("📋")
+    body = "".join(m.value for m in at.markdown)
+    assert "Библиотека промптов" in body
 
 
 def test_textbook_page_renders():
-    at = run_page("frontend/pages/9_📖_Учебник.py")
+    at = run_page("frontend/views/book.py")
     assert not at.exception
     body = "".join(m.value for m in at.markdown)
     assert "Почему это, а не то" in body
 
 
 def test_about_page_renders():
-    at = run_page("frontend/pages/10_ℹ️_О_проекте.py")
+    at = run_page("frontend/views/about.py")
     assert not at.exception
+
+
+def test_all_svg_icons_are_valid_xml():
+    """Data-URI в CSS требует строго валидного XML: битая иконка
+    молча не отрисуется в меню. Проверяем каждую."""
+    from components.icons import ICONS, NAV_ORDER, validate_icons_xml
+
+    assert validate_icons_xml() == []
+    # и все иконки меню существуют в наборе
+    assert set(NAV_ORDER) <= set(ICONS)

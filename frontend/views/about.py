@@ -2,11 +2,10 @@
 
 import streamlit as st
 
-from components.theme import apply_theme
+from components.icons import page_header
+from components.promo import promo_block
 
-st.set_page_config(page_title="О проекте — QA RAG Studio", page_icon="ℹ️", layout="wide")
-apply_theme()
-st.title("ℹ️ О проекте")
+page_header("info", "О проекте")
 
 st.markdown("""
 **QA RAG Studio** — учебное open-source приложение курса «ИИ в тестировании».
@@ -41,3 +40,7 @@ st.markdown("""
 
 MIT — используйте, форкайте, кладите в резюме.
 """)
+
+st.divider()
+st.subheader("Учитесь дальше вместе с нами")
+promo_block()

@@ -4,11 +4,9 @@ import streamlit as st
 
 from api_client import APIError
 from components.common import get_client, show_error, stale_index_banner
-from components.theme import apply_theme
+from components.icons import page_header
 
-st.set_page_config(page_title="Чат — QA RAG Studio", page_icon="💬", layout="wide")
-apply_theme()
-st.title("💬 Чат с документами")
+page_header("chat", "Чат с документами")
 
 client = get_client()
 stale_index_banner()
@@ -91,7 +89,7 @@ def render_found_chunks(trace_id: str | None) -> None:
                         f"score `{hit['score']:.4f}`")
             st.text(hit["text"][:600] + ("…" if len(hit["text"]) > 600 else ""))
             st.divider()
-        st.page_link("pages/8_🔍_Трейс_запроса.py", label="Открыть полный трейс →")
+        st.page_link("views/trace.py", label="Открыть полный трейс →")
 
 
 for message in messages:

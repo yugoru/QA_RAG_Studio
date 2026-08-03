@@ -12,5 +12,9 @@ textColor = "#241B3E"
 [browser]
 gatherUsageStats = false
 
+[client]
+# Без кнопки Deploy и меню Streamlit — это учебный стенд, а не облако
+toolbarMode = "minimal"
+
 [server]
 maxUploadSize = 500

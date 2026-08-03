@@ -8,15 +8,12 @@ from pathlib import Path
 
 import streamlit as st
 
-from components.theme import apply_theme
-
-st.set_page_config(page_title="Учебник — QA RAG Studio", page_icon="📖", layout="wide")
-apply_theme()
+from components.icons import page_header
 
 TEXTBOOK_PATH = Path("docs/rag-textbook.md")
 
 if not TEXTBOOK_PATH.exists():
-    st.title("📖 Учебник по RAG")
+    page_header("book", "Учебник по RAG")
     st.warning(
         "Файл `docs/rag-textbook.md` не найден. Если вы запускаете frontend "
         "не из корня репозитория — читайте учебник на GitHub, в каталоге docs/."

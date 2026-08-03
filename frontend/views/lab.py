@@ -9,12 +9,9 @@ import streamlit as st
 
 from api_client import APIError
 from components.common import chunk_card, get_client, show_error, stale_index_banner
-from components.theme import apply_theme
+from components.icons import page_header
 
-st.set_page_config(page_title="Поисковая лаборатория — QA RAG Studio",
-                   page_icon="🔬", layout="wide")
-apply_theme()
-st.title("🔬 Поисковая лаборатория")
+page_header("lab", "Поисковая лаборатория")
 st.caption(
     "Один запрос — три режима поиска рядом. Попробуйте запрос с точным термином "
     "(номер бага, имя endpoint) и запрос-перефразировку: выдачи разойдутся."

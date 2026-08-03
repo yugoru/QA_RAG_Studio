@@ -23,38 +23,86 @@ ACID_GREEN = "#34D399"
 
 _CSS = f"""
 <style>
-/* Дисплейный шрифт для заголовков; без сети тихо падаем на системный */
-@import url('https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&display=swap');
+/* Заголовочный шрифт: Rubik — геометричный, дружелюбный, отличная
+   кириллица; без сети тихо падаем на системный */
+@import url('https://fonts.googleapis.com/css2?family=Rubik:wght@600;700;800&display=swap');
 
 /* ── заголовки: градиент + «мазок маркера» ─────────────────────── */
 h1 {{
-    font-family: 'Unbounded', 'Segoe UI', sans-serif !important;
-    font-weight: 700 !important;
-    letter-spacing: -0.02em;
+    font-family: 'Rubik', 'Segoe UI', sans-serif !important;
+    font-weight: 800 !important;
+    letter-spacing: -0.01em;
     background: linear-gradient(92deg, {VIOLET} 0%, {PINK} 55%, {BLUE} 100%);
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
     width: fit-content;
+    padding-bottom: 0 !important;
 }}
 h1::after {{
     content: "";
     display: block;
-    height: 10px;
-    margin-top: 2px;
+    height: 9px;
+    margin-top: 4px;
     border-radius: 6px;
     background: linear-gradient(90deg, {ACID_YELLOW}, {PINK}66);
     transform: skewX(-12deg);
 }}
-h2 {{
-    font-family: 'Unbounded', 'Segoe UI', sans-serif !important;
-    font-weight: 500 !important;
-    color: {INK} !important;
-}}
-/* h3 — системный шрифт: дисплейный слишком широк для длинных русских слов */
-h3 {{
+h2, h3 {{
+    font-family: 'Rubik', 'Segoe UI', sans-serif !important;
     font-weight: 700 !important;
     color: {INK} !important;
+}}
+
+/* ── шапка страницы: фирменная SVG-иконка + заголовок ──────────── */
+.page-header {{
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin: .2rem 0 .8rem;
+}}
+.page-header-icon {{
+    display: flex;
+    padding: 11px;
+    background: #FFFFFF;
+    border: 1px solid {VIOLET}22;
+    border-radius: 18px;
+    box-shadow: 0 6px 18px {VIOLET}1c;
+}}
+.page-header h1 {{
+    margin: 0;
+    font-size: 2.1rem;
+}}
+.page-subtitle {{
+    margin: .35rem 0 0;
+    color: {INK}99;
+}}
+.section-header {{
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: .8rem 0 .3rem;
+}}
+.step-badge {{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 36px;
+    height: 36px;
+    border-radius: 999px;
+    font-weight: 800;
+    font-size: 1.05rem;
+    background: linear-gradient(135deg, {ACID_YELLOW}, {PINK}88);
+    box-shadow: 0 4px 10px {PINK}33;
+}}
+
+/* ── навигация: крупнее иконки и строки ────────────────────────── */
+[data-testid="stSidebarNav"] a {{
+    padding-top: 6px;
+    padding-bottom: 6px;
+}}
+[data-testid="stSidebarNav"] a span {{
+    font-size: 1.02rem;
 }}
 
 /* ── сайдбар: лавандовый градиент ──────────────────────────────── */
@@ -172,6 +220,11 @@ h3 {{
     border-radius: 14px;
 }}
 
+/* ── скрыть служебный тулбар Streamlit (кнопка Deploy) ─────────── */
+[data-testid="stAppDeployButton"], [data-testid="stToolbar"] {{
+    display: none !important;
+}}
+
 /* ── бережность к людям и устройствам ──────────────────────────── */
 @media (prefers-reduced-motion: reduce) {{
     * {{ transition: none !important; animation: none !important; }}
@@ -182,4 +235,7 @@ h3 {{
 
 def apply_theme() -> None:
     """Применить дизайн-систему (вызывать сразу после st.set_page_config)."""
-    st.markdown(_CSS, unsafe_allow_html=True)
+    # Ленивая загрузка, чтобы не создавать цикл импортов theme ↔ icons
+    from components.icons import nav_css
+
+    st.markdown(_CSS + nav_css(), unsafe_allow_html=True)

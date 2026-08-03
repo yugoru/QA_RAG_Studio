@@ -28,7 +28,7 @@ dev-backend:
 	uv run uvicorn backend.app.main:app --reload --port 8000
 
 dev-frontend:
-	uv run streamlit run frontend/Home.py --server.port 8501
+	uv run streamlit run frontend/app.py --server.port 8501
 
 test:
 	uv run pytest -v

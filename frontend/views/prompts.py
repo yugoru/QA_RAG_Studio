@@ -5,11 +5,9 @@ from pathlib import Path
 import streamlit as st
 import yaml
 
-from components.theme import apply_theme
+from components.icons import page_header
 
-st.set_page_config(page_title="Промпты — QA RAG Studio", page_icon="📋", layout="wide")
-apply_theme()
-st.title("📋 Библиотека промптов")
+page_header("prompts", "Библиотека промптов")
 st.caption(
     "Готовые вопросы для занятия (заточены под датасет `examples/shop/`). "
     "Файл `config/prompts.yaml` можно редактировать — добавляйте свои."
@@ -52,7 +50,7 @@ for prompt in prompts:
         with button_col:
             if st.button("💬 В чат", key=f"prompt-{shown}", use_container_width=True):
                 st.session_state["draft_question"] = text
-                st.switch_page("pages/2_💬_Чат.py")
+                st.switch_page("views/chat.py")
 
 if shown == 0:
     st.info("Ничего не найдено — измените фильтры или поисковый запрос.")

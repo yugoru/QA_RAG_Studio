@@ -13,11 +13,9 @@ from components.common import (
     stale_index_banner,
     status_label,
 )
-from components.theme import apply_theme
+from components.icons import page_header
 
-st.set_page_config(page_title="Документы — QA RAG Studio", page_icon="📂", layout="wide")
-apply_theme()
-st.title("📂 Документы")
+page_header("docs", "Документы")
 
 client = get_client()
 stale_index_banner()

@@ -107,7 +107,10 @@ class ChatService:
 
         try:
             # ── 1. Переписывание вопроса с учётом истории ────────────
-            search_query = question
+            # search_query в overrides позволяет искать не по всему тексту
+            # вопроса, а по короткой теме — так работает генератор
+            # тест-кейсов: инструкция о формате не засоряет retrieval
+            search_query = (overrides or {}).get("search_query") or question
             dialogue = (
                 self.history.recent_dialogue(session_id, config.chat.history_max_messages)
                 if use_history else []
@@ -245,7 +248,7 @@ class ChatService:
             "mmr_lambda": retrieval.mmr_lambda,
             "use_reranker": retrieval.use_reranker,
         }
-        allowed = set(params)
+        allowed = set(params)  # search_query обрабатывается отдельно в ask()
         params.update({k: v for k, v in overrides.items() if k in allowed})
         return params
 

@@ -14,11 +14,9 @@ import yaml
 
 from api_client import APIError
 from components.common import get_client, show_error, stale_index_banner
-from components.theme import apply_theme
+from components.icons import page_header
 
-st.set_page_config(page_title="Оценка — QA RAG Studio", page_icon="📈", layout="wide")
-apply_theme()
-st.title("📈 Оценка качества")
+page_header("eval", "Оценка качества")
 
 client = get_client()
 stale_index_banner()

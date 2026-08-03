@@ -6,11 +6,9 @@ import streamlit as st
 
 from api_client import APIError
 from components.common import get_client, show_error, stale_index_banner
-from components.theme import apply_theme
+from components.icons import page_header
 
-st.set_page_config(page_title="Настройки — QA RAG Studio", page_icon="⚙️", layout="wide")
-apply_theme()
-st.title("⚙️ Настройки")
+page_header("settings", "Настройки")
 
 client = get_client()
 stale_index_banner()

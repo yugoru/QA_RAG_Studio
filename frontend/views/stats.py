@@ -5,11 +5,9 @@ import streamlit as st
 
 from api_client import APIError
 from components.common import format_bytes, get_client, show_error, stale_index_banner
-from components.theme import apply_theme
+from components.icons import page_header
 
-st.set_page_config(page_title="Статистика — QA RAG Studio", page_icon="📊", layout="wide")
-apply_theme()
-st.title("📊 Статистика")
+page_header("stats", "Статистика")
 
 client = get_client()
 stale_index_banner()
@@ -68,7 +66,7 @@ else:
                           placeholder="— выберите запрос —")
     if chosen:
         st.session_state["last_trace_id"] = trace_options[chosen]
-        st.switch_page("pages/8_🔍_Трейс_запроса.py")
+        st.switch_page("views/trace.py")
 
     st.caption(
         "Трейсы хранят полные промпты и фрагменты документов (последние 1000). "
