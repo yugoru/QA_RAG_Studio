@@ -1,11 +1,16 @@
-"""Настройки, профили, список моделей Ollama."""
+"""Настройки, профили, модели Ollama (список и скачивание)."""
 
+import json
 from typing import Any
 
+import httpx
 from fastapi import APIRouter, Depends
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field
 
 from backend.app.api.deps import get_container
 from backend.app.core.errors import AppError
+from backend.app.core.settings import resolve_llm_connection
 from backend.app.models.schemas import (
     LLMProviderPresetOut,
     OllamaModelsResponse,
@@ -65,6 +70,66 @@ def import_profile(
         )
     container.settings.import_profile(body)
     return _settings_out(container)
+
+
+class OllamaPullRequest(BaseModel):
+    model: str = Field(min_length=1)
+
+
+@router.post("/api/settings/ollama-pull")
+async def ollama_pull(
+    body: OllamaPullRequest, container: ServiceContainer = Depends(get_container)
+):
+    """Скачать модель в Ollama прямо из настроек (SSE-прогресс).
+
+    События: {"status": ..., "completed": байт, "total": байт} … {"status": "success"}.
+    """
+    config = container.settings.config.llm
+    if config.provider != "ollama":
+        raise AppError(
+            "Скачивание моделей доступно только для провайдера Ollama.",
+            hint="Выберите провайдера «Ollama» в Настройках → LLM и сохраните.",
+        )
+    base_url, _ = resolve_llm_connection(config, container.secrets)
+    # /v1 — OpenAI-совместимый слой; скачивание — в нативном API Ollama
+    native_base = base_url.removesuffix("/v1")
+
+    async def sse_stream():
+        try:
+            async with httpx.AsyncClient(timeout=None) as http, http.stream(
+                "POST", f"{native_base}/api/pull",
+                json={"name": body.model},
+            ) as response:
+                if response.status_code >= 400:
+                    text = (await response.aread()).decode("utf-8", "replace")
+                    yield ("data: " + json.dumps(
+                        {"status": "error",
+                         "error": f"Ollama ответил ошибкой: {text[:200]}",
+                         "hint": "Проверьте имя модели на ollama.com/library."},
+                        ensure_ascii=False) + "\n\n")
+                    return
+                async for line in response.aiter_lines():
+                    if not line.strip():
+                        continue
+                    payload = json.loads(line)
+                    event = {
+                        "status": payload.get("status", ""),
+                        "completed": payload.get("completed", 0),
+                        "total": payload.get("total", 0),
+                    }
+                    if "error" in payload:
+                        event = {"status": "error", "error": payload["error"],
+                                 "hint": "Проверьте имя модели "
+                                         "на ollama.com/library."}
+                    yield "data: " + json.dumps(event, ensure_ascii=False) + "\n\n"
+        except httpx.ConnectError:
+            yield ("data: " + json.dumps(
+                {"status": "error", "error": "Ollama недоступен.",
+                 "hint": "Запустите профиль с локальной LLM: "
+                         "`docker compose --profile local-llm up`."},
+                ensure_ascii=False) + "\n\n")
+
+    return StreamingResponse(sse_stream(), media_type="text/event-stream")
 
 
 @router.get("/api/settings/llm-models", response_model=OllamaModelsResponse)

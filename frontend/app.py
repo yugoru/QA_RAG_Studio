@@ -21,6 +21,7 @@ pages = [
     st.Page("views/docs.py", title="Документы", icon="📂"),
     st.Page("views/chat.py", title="Чат", icon="💬"),
     st.Page("views/lab.py", title="Поисковая лаборатория", icon="🔬"),
+    st.Page("views/analysis.py", title="Анализ документации", icon="🔎"),
     st.Page("views/cases.py", title="Тест-кейсы", icon="🧫"),
     st.Page("views/prompts.py", title="Промпты", icon="📋"),
     st.Page("views/evaluation.py", title="Оценка", icon="📈"),

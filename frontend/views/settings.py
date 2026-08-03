@@ -70,8 +70,61 @@ with tab_llm:
         elif result["models"]:
             st.code("\n".join(result["models"]))
         else:
-            st.info("Модели не найдены. Для Ollama скачайте модель: "
-                    "`docker compose exec ollama ollama pull qwen2.5:7b-instruct`")
+            st.info("Модели не найдены — скачайте ниже (для Ollama) или "
+                    "загрузите модель в LM Studio.")
+
+    # ── скачивание локальной модели прямо из настроек (только Ollama) ──
+    if provider == "ollama":
+        with st.expander("⬇️ Скачать локальную модель в Ollama"):
+            st.warning(
+                "⚠️ **Подбирайте модель под параметры компьютера.** Модель "
+                "должна помещаться в оперативную память, иначе будет "
+                "мучительно медленно или совсем не запустится. На CPU "
+                "7B-модель отвечает десятки секунд — для занятия это "
+                "нормально, для нетерпеливых есть модели поменьше."
+            )
+            recommended = {
+                "qwen2.5:1.5b-instruct — ~1 ГБ, хватит 4 ГБ RAM (слабые машины)":
+                    "qwen2.5:1.5b-instruct",
+                "qwen2.5:3b-instruct — ~2 ГБ, хватит 8 ГБ RAM":
+                    "qwen2.5:3b-instruct",
+                "qwen2.5:7b-instruct — ~4.7 ГБ, нужно 8–16 ГБ RAM (рекомендуем: лучший русский)":
+                    "qwen2.5:7b-instruct",
+                "Другая (введу имя сама)": None,
+            }
+            choice = st.radio("Модель", list(recommended),
+                              label_visibility="collapsed")
+            pull_model = recommended[choice] or st.text_input(
+                "Имя модели с ollama.com/library",
+                placeholder="например: gemma2:9b-instruct-q4_0",
+            )
+            if st.button("⬇️ Скачать", disabled=not pull_model):
+                progress = st.progress(0.0, text="Подключаюсь к Ollama...")
+                failed = False
+                try:
+                    for event in client.ollama_pull_stream(pull_model):
+                        if event["status"] == "error":
+                            show_error(APIError(event["error"],
+                                                event.get("hint", "")))
+                            failed = True
+                            break
+                        total = event.get("total") or 0
+                        completed = event.get("completed") or 0
+                        fraction = completed / total if total else 0.0
+                        progress.progress(
+                            min(fraction, 1.0),
+                            text=f"{event['status']} "
+                                 f"({completed // 1024 // 1024} / "
+                                 f"{total // 1024 // 1024} МБ)" if total
+                            else event["status"],
+                        )
+                except APIError as exc:
+                    show_error(exc)
+                    failed = True
+                if not failed:
+                    progress.progress(1.0, text="Готово ✅")
+                    st.success(f"Модель «{pull_model}» скачана. Впишите её имя "
+                               "в поле «Модель» выше и сохраните.")
 
     base_url = None
     if provider == "custom":

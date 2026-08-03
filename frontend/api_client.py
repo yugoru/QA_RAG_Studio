@@ -140,6 +140,30 @@ class APIClient:
         params["stream"] = False
         return self._request("POST", "/api/ask", json=params)
 
+    # ── анализ документации ──────────────────────────────────────────
+
+    def analysis_checks(self) -> list[dict]:
+        return self._request("GET", "/api/analyze/checks")
+
+    def analyze_stream(self, collection: str, checks: list[str]) -> Iterator[dict]:
+        """Стриминг отчёта ревью документации по коллекции."""
+        try:
+            with self._client.stream(
+                "POST", "/api/analyze",
+                json={"collection": collection, "checks": checks},
+            ) as response:
+                if response.status_code >= 400:
+                    response.read()
+                    self._raise_api_error(response)
+                for line in response.iter_lines():
+                    if line.startswith("data: "):
+                        yield json.loads(line[len("data: "):])
+        except httpx.ConnectError as exc:
+            raise APIError(
+                "Backend недоступен.",
+                hint="Запустите backend и обновите страницу.",
+            ) from exc
+
     # ── трейсы ───────────────────────────────────────────────────────
 
     def trace(self, trace_id: str) -> dict:
@@ -167,6 +191,22 @@ class APIClient:
 
     def llm_models(self) -> dict:
         return self._request("GET", "/api/settings/llm-models")
+
+    def ollama_pull_stream(self, model: str) -> Iterator[dict]:
+        """Скачивание модели в Ollama: генератор событий прогресса."""
+        try:
+            with self._client.stream(
+                "POST", "/api/settings/ollama-pull", json={"model": model}
+            ) as response:
+                if response.status_code >= 400:
+                    response.read()
+                    self._raise_api_error(response)
+                for line in response.iter_lines():
+                    if line.startswith("data: "):
+                        yield json.loads(line[len("data: "):])
+        except httpx.ConnectError as exc:
+            raise APIError("Backend недоступен.",
+                           hint="Запустите backend и обновите страницу.") from exc
 
     # ── история ──────────────────────────────────────────────────────
 

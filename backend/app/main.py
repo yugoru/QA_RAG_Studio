@@ -18,7 +18,16 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from loguru import logger
 
-from backend.app.api import documents, eval, health, history, search, settings, stats
+from backend.app.api import (
+    analysis,
+    documents,
+    eval,
+    health,
+    history,
+    search,
+    settings,
+    stats,
+)
 from backend.app.core.constants import APP_NAME, APP_VERSION
 from backend.app.core.errors import AppError
 from backend.app.core.logging import configure_logging
@@ -106,7 +115,8 @@ def create_app(container: ServiceContainer | None = None) -> FastAPI:
             },
         )
 
-    for router_module in (health, documents, search, settings, history, eval, stats):
+    for router_module in (health, documents, search, analysis, settings,
+                          history, eval, stats):
         app.include_router(router_module.router)
 
     return app

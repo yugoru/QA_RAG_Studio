@@ -42,6 +42,56 @@ NO_RAG_SYSTEM_PROMPT = (
     "Ты — ассистент. Ответь на вопрос пользователя своими знаниями, кратко."
 )
 
+# Бюджет контекста для анализа документации: сюда попадает ВСЯ коллекция
+# фичи (а не топ-k поиска), поэтому лимит выше обычного чатового
+ANALYSIS_BUDGET_CHARS = 24000
+
+# Критерии анализа требований: ключ → (название, что проверять)
+ANALYSIS_CHECKS: dict[str, tuple[str, str]] = {
+    "contradictions": (
+        "Непротиворечивость",
+        "найди утверждения, которые противоречат друг другу (в одном документе "
+        "или между документами); для каждого конфликта укажи обе стороны",
+    ),
+    "completeness": (
+        "Полнота",
+        "найди пробелы: упомянутые, но не описанные сценарии, недостающие "
+        "ограничения, вопросы без ответа (что произойдёт, если...)",
+    ),
+    "ambiguity": (
+        "Однозначность",
+        "найди расплывчатые формулировки («быстро», «удобно», «корректно», "
+        "«и т.д.»), которые каждый прочитает по-своему",
+    ),
+    "testability": (
+        "Тестируемость",
+        "найди требования без измеримого критерия приёмки: как понять, что "
+        "требование выполнено? предложи, чем его дополнить",
+    ),
+    "consistency": (
+        "Согласованность терминологии",
+        "найди случаи, когда одна сущность называется по-разному или один "
+        "термин используется в разных значениях",
+    ),
+}
+
+ANALYSIS_SYSTEM_PROMPT = """\
+Ты — опытный QA-аналитик. Тебе дают фрагменты документации фичи,
+пронумерованные [1]…[n]. Проведи ревью документации по указанным критериям.
+
+Правила:
+1. Опирайся ТОЛЬКО на приведённые фрагменты; ничего не выдумывай.
+2. Каждую находку подтверждай ссылками на фрагменты: [n] (для противоречий —
+   ссылки на ОБЕ стороны конфликта).
+3. Для каждой находки укажи серьёзность (высокая/средняя/низкая)
+   и рекомендацию, как исправить.
+4. Структурируй отчёт по критериям (## заголовки). Если по критерию проблем
+   не найдено — так и напиши: «Проблем не найдено».
+5. В конце добавь раздел «## Итог» — 2–3 предложения: готова ли документация
+   к написанию тест-кейсов и что исправить в первую очередь.
+6. Отвечай на русском языке.
+"""
+
 
 class ChatService:
     def __init__(
@@ -201,6 +251,104 @@ class ChatService:
         except Exception:
             error_id = uuid.uuid4().hex[:8]
             logger.exception("Ошибка в конвейере чата [{}]", error_id)
+            self.traces.save(trace)
+            yield {
+                "type": "error",
+                "error": f"Внутренняя ошибка (id: {error_id}).",
+                "hint": "Подробности — в логах backend по этому id.",
+            }
+
+    async def analyze_collection(
+        self, collection: str, checks: list[str]
+    ) -> AsyncIterator[dict[str, Any]]:
+        """Ревью документации: вся коллекция фичи → отчёт по критериям.
+
+        В отличие от ask(), здесь нет поиска: в контекст кладутся ВСЕ чанки
+        коллекции (в пределах бюджета) — противоречия и пробелы нельзя найти
+        по топ-k выдачи. События те же, что у ask() (token/citations/…).
+        """
+        llm = self.get_llm()
+        selected = [key for key in checks if key in ANALYSIS_CHECKS] or list(ANALYSIS_CHECKS)
+        trace = self.traces.create(
+            kind="analysis",
+            question=f"Анализ документации коллекции «{collection}»",
+            params={"collection": collection, "checks": selected},
+        )
+        try:
+            # ── 1. Вся коллекция как контекст ────────────────────────
+            trace.start_stage("Сборка документации")
+            rows = self.search.db.all_chunks(collection=collection)
+            if not rows:
+                yield {
+                    "type": "error",
+                    "error": f"В коллекции «{collection}» нет проиндексированных чанков.",
+                    "hint": "Загрузите документы фичи в эту коллекцию на странице "
+                            "«Документы» и запустите индексацию.",
+                }
+                return
+            hits = [
+                {
+                    "chunk_id": row["id"], "doc_id": row["doc_id"],
+                    "filename": row["filename"], "collection": row["collection"],
+                    "source_type": row["doc_source_type"], "page": row["page"],
+                    "heading_path": row["heading_path"], "issue_key": row["issue_key"],
+                    "path": row["path"], "text": row["text"],
+                    "score": 0.0, "rank": index + 1, "pre_rerank_rank": None,
+                }
+                for index, row in enumerate(rows)
+            ]
+            context, used_hits = build_context(hits, ANALYSIS_BUDGET_CHARS)
+            truncated = len(hits) - len(used_hits)
+            if truncated:
+                yield {
+                    "type": "notice",
+                    "text": f"Коллекция большая: в анализ вошло {len(used_hits)} "
+                            f"фрагментов из {len(hits)} (бюджет контекста). "
+                            "Для полного анализа разбейте фичу на коллекции поменьше.",
+                }
+            trace.end_stage(chunks_total=len(hits), chunks_used=len(used_hits))
+            trace.chunks = used_hits
+
+            # ── 2. Задание по выбранным критериям ────────────────────
+            criteria_text = "\n".join(
+                f"- **{ANALYSIS_CHECKS[key][0]}**: {ANALYSIS_CHECKS[key][1]}"
+                for key in selected
+            )
+            messages = [
+                {"role": "system", "content": ANALYSIS_SYSTEM_PROMPT},
+                {"role": "user",
+                 "content": f"Фрагменты документации:\n\n{context}\n\n"
+                            f"Проведи ревью по критериям:\n{criteria_text}"},
+            ]
+            trace.final_prompt = format_prompt_for_trace(messages)
+
+            # ── 3. Стриминг отчёта ───────────────────────────────────
+            trace.start_stage("Генерация отчёта")
+            answer_parts: list[str] = []
+            usage: dict[str, Any] = {}
+            async for event_type, payload in llm.generate_stream(messages):
+                if event_type == "token":
+                    answer_parts.append(payload)
+                    yield {"type": "token", "text": payload}
+                elif event_type == "usage":
+                    usage = payload
+            answer = "".join(answer_parts).strip()
+            trace.end_stage(answer_chars=len(answer))
+            trace.answer = answer
+            trace.usage = usage
+
+            citations = extract_citations(answer, used_hits)
+            yield {"type": "citations", "citations": citations}
+            yield {"type": "usage", **usage}
+            trace_id = self.traces.save(trace)
+            yield {"type": "done", "trace_id": trace_id, "answer": answer,
+                   "cached": False}
+        except AppError as exc:
+            self.traces.save(trace)
+            yield {"type": "error", "error": exc.message, "hint": exc.hint}
+        except Exception:
+            error_id = uuid.uuid4().hex[:8]
+            logger.exception("Ошибка анализа документации [{}]", error_id)
             self.traces.save(trace)
             yield {
                 "type": "error",

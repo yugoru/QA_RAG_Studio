@@ -48,6 +48,15 @@ ICONS: dict[str, str] = {
       <path d="M12 13l2.5 2.5M6 21h12M8.5 21a7 7 0 0 0 9-6.8" fill="none" stroke="{VIOLET}" {_S}/>
       <circle cx="7" cy="6" r="1.1" fill="{ACID_YELLOW}" stroke="none"/>
       <circle cx="17.5" cy="9.5" r="1" fill="{ACID_GREEN}" stroke="none"/>''',
+    # Анализ документации: документ под лупой с находками
+    "audit": f'''
+      <path d="M6 3.5h8.5L18 7v9.5a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 16.5v-11A1.5 1.5 0 0 1 6 3.5z" fill="#FFFFFF" stroke="{VIOLET}" {_S}/>
+      <path d="M14.5 3.5V7H18" fill="none" stroke="{VIOLET}" {_S}/>
+      <path d="M7.5 8.5h6M7.5 11h6" fill="none" stroke="{BLUE}" stroke-width="1.7" stroke-linecap="round"/>
+      <path d="M7.5 13.5h3.5" fill="none" stroke="{ACID_YELLOW}" stroke-width="2.2" stroke-linecap="round"/>
+      <circle cx="15.5" cy="15.5" r="4" fill="{ACID_GREEN}22" stroke="{ACID_GREEN}" stroke-width="2"/>
+      <path d="M18.4 18.4L21 21" fill="none" stroke="{PINK}" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M14 15.5l1.1 1.1 1.9-2" fill="none" stroke="{ACID_GREEN}" {_S}/>''',
     # Тест-кейсы: планшет с галочкой и крестиком
     "cases": f'''
       <rect x="4.5" y="4" width="15" height="17" rx="2.5" fill="#FFFFFF" stroke="{VIOLET}" {_S}/>
@@ -116,7 +125,7 @@ ICONS: dict[str, str] = {
 # Порядок пунктов бокового меню — должен совпадать со списком pages
 # в frontend/app.py: по нему CSS подставляет SVG вместо эмодзи
 NAV_ORDER = [
-    "home", "docs", "chat", "lab", "cases", "prompts",
+    "home", "docs", "chat", "lab", "audit", "cases", "prompts",
     "eval", "settings", "stats", "trace", "book", "info",
 ]
 
