@@ -5,8 +5,10 @@ import streamlit as st
 
 from api_client import APIError
 from components.common import format_bytes, get_client, show_error, stale_index_banner
+from components.theme import apply_theme
 
 st.set_page_config(page_title="Статистика — QA RAG Studio", page_icon="📊", layout="wide")
+apply_theme()
 st.title("📊 Статистика")
 
 client = get_client()

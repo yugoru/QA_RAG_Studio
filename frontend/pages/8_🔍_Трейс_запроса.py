@@ -10,8 +10,10 @@ import streamlit as st
 
 from api_client import APIError
 from components.common import get_client, show_error
+from components.theme import apply_theme
 
 st.set_page_config(page_title="Трейс — QA RAG Studio", page_icon="🔍", layout="wide")
+apply_theme()
 st.title("🔍 Трейс запроса")
 
 client = get_client()

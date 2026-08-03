@@ -123,6 +123,7 @@ class EvalService:
         return sorted(
             p.stem for p in self.datasets_dir.iterdir()
             if p.suffix.lower() in (".yaml", ".yml", ".csv")
+            and not p.stem.startswith("template")  # шаблон — для копирования
         )
 
     def load_builtin(self, name: str) -> list[dict[str, Any]]:

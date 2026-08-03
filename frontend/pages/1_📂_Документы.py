@@ -13,8 +13,10 @@ from components.common import (
     stale_index_banner,
     status_label,
 )
+from components.theme import apply_theme
 
 st.set_page_config(page_title="Документы — QA RAG Studio", page_icon="📂", layout="wide")
+apply_theme()
 st.title("📂 Документы")
 
 client = get_client()

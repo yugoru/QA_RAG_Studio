@@ -4,8 +4,10 @@ import streamlit as st
 
 from api_client import APIError
 from components.common import get_client, show_error, stale_index_banner
+from components.theme import apply_theme
 
 st.set_page_config(page_title="Чат — QA RAG Studio", page_icon="💬", layout="wide")
+apply_theme()
 st.title("💬 Чат с документами")
 
 client = get_client()

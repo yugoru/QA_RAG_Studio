@@ -8,7 +8,10 @@ from pathlib import Path
 
 import streamlit as st
 
+from components.theme import apply_theme
+
 st.set_page_config(page_title="Учебник — QA RAG Studio", page_icon="📖", layout="wide")
+apply_theme()
 
 TEXTBOOK_PATH = Path("docs/rag-textbook.md")
 

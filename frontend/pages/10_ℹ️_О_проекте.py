@@ -2,7 +2,10 @@
 
 import streamlit as st
 
+from components.theme import apply_theme
+
 st.set_page_config(page_title="О проекте — QA RAG Studio", page_icon="ℹ️", layout="wide")
+apply_theme()
 st.title("ℹ️ О проекте")
 
 st.markdown("""

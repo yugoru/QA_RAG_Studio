@@ -5,7 +5,10 @@ from pathlib import Path
 import streamlit as st
 import yaml
 
+from components.theme import apply_theme
+
 st.set_page_config(page_title="Промпты — QA RAG Studio", page_icon="📋", layout="wide")
+apply_theme()
 st.title("📋 Библиотека промптов")
 st.caption(
     "Готовые вопросы для занятия (заточены под датасет `examples/shop/`). "

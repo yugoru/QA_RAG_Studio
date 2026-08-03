@@ -1,9 +1,13 @@
 # Конфигурация Streamlit для QA RAG Studio
+# Тема «кислотная пастель»: светлая, фиолетово-сине-розовая
+# с жёлтыми и зелёными акцентами. Детали — frontend/components/theme.py
 
 [theme]
-# Тема: "light" или "dark" — поменяйте по вкусу
 base = "light"
-primaryColor = "#4f6df5"
+primaryColor = "#7C3AED"
+backgroundColor = "#FBFAFF"
+secondaryBackgroundColor = "#F4F0FF"
+textColor = "#241B3E"
 
 [browser]
 gatherUsageStats = false
