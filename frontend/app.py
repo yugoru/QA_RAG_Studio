@@ -32,4 +32,5 @@ pages = [
     st.Page("views/about.py", title="О проекте", icon="ℹ️"),
 ]
 
-st.navigation(pages).run()
+# expanded=True — показывать все пункты сразу, без свёртки «View N more»
+st.navigation(pages, expanded=True).run()

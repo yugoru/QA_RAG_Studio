@@ -101,7 +101,8 @@ uv run python scripts/load_examples.py          # + флаг --scan для ск�
 | | |
 |---|---|
 | ![Главная](docs/images/home.png) | ![Чат с источниками](docs/images/chat.png) |
-| ![Поисковая лаборатория](docs/images/lab.png) | ![Оценка качества](docs/images/eval.png) |
+| ![Поисковая лаборатория](docs/images/lab.png) | ![Анализ документации](docs/images/analysis.png) |
+| ![Генератор тест-кейсов](docs/images/generator.png) | ![Оценка качества](docs/images/eval.png) |
 
 Локальная разработка без Docker:
 
