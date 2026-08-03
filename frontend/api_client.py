@@ -44,7 +44,7 @@ class APIClient:
             response = self._client.request(method, path, **kwargs)
         except httpx.ConnectError as exc:
             raise APIError(
-                "Backend недоступен.",
+                "Без паники: Backend недоступен.",
                 hint="Запустите backend: `docker compose up` или "
                      "`uv run uvicorn backend.app.main:app --port 8000`.",
             ) from exc
@@ -132,7 +132,7 @@ class APIClient:
                         yield json.loads(line[len("data: "):])
         except httpx.ConnectError as exc:
             raise APIError(
-                "Backend недоступен.",
+                "Без паники: Backend недоступен.",
                 hint="Запустите backend и обновите страницу.",
             ) from exc
 
@@ -160,7 +160,7 @@ class APIClient:
                         yield json.loads(line[len("data: "):])
         except httpx.ConnectError as exc:
             raise APIError(
-                "Backend недоступен.",
+                "Без паники: Backend недоступен.",
                 hint="Запустите backend и обновите страницу.",
             ) from exc
 
@@ -205,7 +205,7 @@ class APIClient:
                     if line.startswith("data: "):
                         yield json.loads(line[len("data: "):])
         except httpx.ConnectError as exc:
-            raise APIError("Backend недоступен.",
+            raise APIError("Без паники: Backend недоступен.",
                            hint="Запустите backend и обновите страницу.") from exc
 
     # ── история ──────────────────────────────────────────────────────
