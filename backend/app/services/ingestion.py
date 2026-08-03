@@ -14,6 +14,8 @@
 
 from __future__ import annotations
 
+import asyncio
+import re
 import threading
 import uuid
 from dataclasses import dataclass, field
@@ -43,6 +45,14 @@ class IndexInvalidator(Protocol):
     """Кому сообщить, что индекс изменился (BM25 нужно перестроить)."""
 
     def mark_dirty(self) -> None: ...
+
+
+# doc2query: промпт генерации вопросов к чанку
+QUESTIONS_PROMPT = """\
+Прочитай фрагмент документа и сформулируй {n} коротких вопроса, на которые
+этот фрагмент отвечает. Пиши так, как спросил бы обычный пользователь.
+Выведи только вопросы, по одному на строку, без нумерации.
+"""
 
 
 @dataclass
@@ -91,6 +101,7 @@ class IngestionService:
         get_config,  # () -> AppConfig — настройки читаются в момент запуска
         get_embedder,  # () -> Embedder
         lexical: IndexInvalidator | None = None,
+        get_llm=None,  # () -> LLMService — нужен только для doc2query
     ):
         self.db = db
         self.vector_store = vector_store
@@ -99,6 +110,7 @@ class IngestionService:
         self.get_config = get_config
         self.get_embedder = get_embedder
         self.lexical = lexical
+        self.get_llm = get_llm
         self._tasks: dict[str, IndexTask] = {}
         self._lock = threading.Lock()
 
@@ -271,8 +283,16 @@ class IngestionService:
         to_embed = [c for c in new_chunks if c["id"] not in set(reusable_ids)]
 
         # Чанки, которых больше нет (документ стал короче), убираем из Chroma
+        # вместе с их вопросами-спутниками (doc2query)
         removed_ids = [cid for cid in old_chunks if cid not in {c["id"] for c in new_chunks}]
+        removed_ids += [f"{cid}::q{i}" for cid in removed_ids for i in range(3)]
         self.vector_store.delete_ids(removed_ids)
+
+        # doc2query: сгенерировать вопросы к новым/изменённым чанкам —
+        # до записи в БД, чтобы вопросы попали в метаданные чанка
+        if config.chunking.generate_questions and to_embed:
+            task.stage = "Генерация вопросов (doc2query)"
+            self._generate_questions(to_embed, config)
 
         for chunk in new_chunks:
             chunk["embedded"] = chunk["id"] in set(reusable_ids)
@@ -300,6 +320,7 @@ class IngestionService:
                     metadatas=[self._chroma_metadata(doc, c) for c in chunk_batch],
                 )
                 self.db.mark_chunks_embedded([c["id"] for c in chunk_batch])
+                self._embed_generated_questions(doc, chunk_batch, embedder)
         else:
             logger.info("Все чанки без изменений, эмбеддинги не пересчитаны: {}",
                         doc["filename"])
@@ -315,6 +336,54 @@ class IngestionService:
             error=None,
         )
         file_state.status = "done"
+
+    # ── doc2query ────────────────────────────────────────────────────
+
+    def _generate_questions(self, chunks: list[dict[str, Any]], config: AppConfig) -> None:
+        """Сгенерировать LLM-ом вопросы к чанкам (кладутся в metadata)."""
+        if self.get_llm is None:
+            logger.warning("doc2query включён, но LLM не подключён — пропускаю")
+            return
+        llm = self.get_llm()
+        n = config.chunking.questions_per_chunk
+        prompt = QUESTIONS_PROMPT.format(n=n)
+        for chunk in chunks:
+            try:
+                # Ingestion работает в обычном потоке, LLM-клиент асинхронный —
+                # запускаем каждый вызов через event loop
+                text, _ = asyncio.run(llm.generate([
+                    {"role": "system", "content": prompt},
+                    {"role": "user", "content": chunk["text"][:2000]},
+                ]))
+                questions = [
+                    re.sub(r"^[\d\-.)\s]+", "", line).strip()
+                    for line in text.splitlines() if line.strip()
+                ][:n]
+                if questions:
+                    chunk.setdefault("metadata", {})["generated_questions"] = questions
+            except Exception as exc:
+                # Вопросы — улучшение, а не необходимость: ошибка LLM
+                # не должна ронять индексацию
+                logger.warning("doc2query не сработал для чанка {}: {}",
+                               chunk.get("id"), exc)
+
+    def _embed_generated_questions(
+        self, doc: dict[str, Any], chunks: list[dict[str, Any]], embedder: Embedder
+    ) -> None:
+        """Проиндексировать вопросы-спутники: id = «chunk_id::qN»."""
+        ids, texts, metadatas = [], [], []
+        for chunk in chunks:
+            for i, question in enumerate(
+                (chunk.get("metadata") or {}).get("generated_questions", [])
+            ):
+                ids.append(f"{chunk['id']}::q{i}")
+                texts.append(question)
+                metadatas.append(self._chroma_metadata(doc, chunk))
+        if not ids:
+            return
+        vectors = embedder.embed_texts(texts, kind="passage")
+        self.vector_store.upsert(embedder.model_name, ids, vectors, metadatas)
+        logger.info("doc2query: проиндексировано вопросов: {}", len(ids))
 
     def _fail_file(self, file_state: FileProgress, doc_id: str, message: str) -> None:
         file_state.status = "error"

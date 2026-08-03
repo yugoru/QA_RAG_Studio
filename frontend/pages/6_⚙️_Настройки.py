@@ -157,8 +157,18 @@ with tab_chunk:
                               int(chunking["chunk_overlap"]), 10,
                               help="Хвост предыдущего чанка попадает в начало "
                                    "следующего — мысль на границе не теряется.")
+    doc2query = st.toggle(
+        "🧠 Генерировать вопросы к чанкам (doc2query)",
+        value=config["chunking"].get("generate_questions", False),
+        help="При индексации LLM сочиняет 1–3 вопроса к каждому чанку, и их "
+             "вектора индексируются рядом: вопрос пользователя семантически "
+             "ближе к «вопросу о тексте», чем к самому тексту. "
+             "⚠️ Требует работающего LLM и удорожает индексацию "
+             "(один LLM-вызов на чанк).",
+    )
     if st.button("💾 Сохранить Chunking", type="primary"):
-        save({"chunking": {"chunk_size": chunk_size, "chunk_overlap": chunk_overlap}})
+        save({"chunking": {"chunk_size": chunk_size, "chunk_overlap": chunk_overlap,
+                           "generate_questions": doc2query}})
 
 # ── Retrieval ────────────────────────────────────────────────────────
 
@@ -214,8 +224,16 @@ with tab_prompt:
         int(config["chat"]["context_budget_chars"]), step=500,
         help="Сколько символов найденных фрагментов максимум попадёт в промпт.",
     )
-    if st.button("💾 Сохранить бюджет"):
-        save({"chat": {"context_budget_chars": int(budget)}})
+    cache_default = st.toggle(
+        "⚡ Семантический кэш ответов по умолчанию",
+        value=config["chat"].get("use_semantic_cache", False),
+        help="Повторный по смыслу вопрос отвечается мгновенно из кэша. "
+             "Кэш автоматически очищается при любой переиндексации. "
+             "В чате кэш можно включать/выключать на каждый вопрос.",
+    )
+    if st.button("💾 Сохранить бюджет и кэш"):
+        save({"chat": {"context_budget_chars": int(budget),
+                       "use_semantic_cache": cache_default}})
 
 # ── Профили ──────────────────────────────────────────────────────────
 

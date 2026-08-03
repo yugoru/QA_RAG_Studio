@@ -77,6 +77,12 @@ class ChunkingSettings(BaseModel):
     chunk_overlap: int = Field(100, ge=0, le=400, description="Перекрытие чанков, символов")
     code_chunk_lines: int = Field(60, ge=10, le=400, description="Размер чанка кода, строк")
     code_overlap_lines: int = Field(10, ge=0, le=100, description="Перекрытие чанков кода, строк")
+    # doc2query: при индексации LLM генерирует вопросы к каждому чанку,
+    # и их вектора индексируются рядом — вопрос пользователя ближе
+    # к «вопросу о тексте», чем к самому тексту. Требует работающего LLM
+    # и удорожает индексацию (один LLM-вызов на чанк).
+    generate_questions: bool = False
+    questions_per_chunk: int = Field(2, ge=1, le=3)
 
 
 class RetrievalSettings(BaseModel):
@@ -102,6 +108,13 @@ class ChatSettings(BaseModel):
         8000, ge=500, le=100000, description="Бюджет контекста для фрагментов, символов"
     )
     history_max_messages: int = Field(10, ge=0, le=50)
+    # Семантический кэш: повторный (по смыслу) вопрос отвечается мгновенно
+    # из сохранённого ответа. Кэш очищается при любом изменении индекса.
+    use_semantic_cache: bool = False
+    cache_threshold: float = Field(
+        0.97, ge=0.5, le=1.0,
+        description="Порог близости вопросов для попадания в кэш",
+    )
 
 
 class OCRSettings(BaseModel):
@@ -307,6 +320,7 @@ def index_fingerprint(config: AppConfig) -> str:
     payload = {
         "chunk_size": config.chunking.chunk_size,
         "chunk_overlap": config.chunking.chunk_overlap,
+        "generate_questions": config.chunking.generate_questions,
         "embedding_provider": config.embeddings.provider,
         "embedding_model": config.embeddings.active_model,
     }

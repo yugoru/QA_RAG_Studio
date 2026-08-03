@@ -184,6 +184,7 @@ class EvalService:
             question=case["question"],
             session_id=f"eval-{uuid.uuid4().hex[:8]}",
             collection=collection,
+            use_cache=False,  # eval всегда гоняет полный конвейер, без кэша
         ):
             if event["type"] == "token":
                 answer += event["text"]

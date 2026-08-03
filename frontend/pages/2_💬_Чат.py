@@ -33,6 +33,11 @@ with st.sidebar:
         help="Тот же вопрос уйдёт той же модели БЕЗ найденных документов — "
              "наглядно видно, что даёт RAG.",
     )
+    use_cache = st.toggle(
+        "⚡ Кэш ответов", value=False,
+        help="Повторный (по смыслу) вопрос отвечается мгновенно из кэша. "
+             "Кэш очищается при любой переиндексации. Ответы из кэша помечаются.",
+    )
     try:
         exported_dialogue = client.export_history("ui-chat")
         st.download_button(
@@ -127,6 +132,7 @@ if question:
         citations: list[dict] = []
         answer_no_rag = None
         trace_id = None
+        from_cache = False
         error_shown = False
         try:
             for event in client.ask_stream(
@@ -135,6 +141,7 @@ if question:
                 use_history=use_history,
                 collection=collection,
                 compare_no_rag=compare_no_rag,
+                use_cache=use_cache,
             ):
                 if event["type"] == "token":
                     answer_text += event["text"]
@@ -145,6 +152,7 @@ if question:
                     answer_no_rag = event["text"]
                 elif event["type"] == "done":
                     trace_id = event["trace_id"]
+                    from_cache = event.get("cached", False)
                 elif event["type"] == "error":
                     show_error(APIError(event["error"], event.get("hint", "")))
                     error_shown = True
@@ -164,6 +172,9 @@ if question:
                     st.markdown(answer_no_rag)
             else:
                 answer_placeholder.markdown(answer_text)
+            if from_cache:
+                st.caption("⚡ Ответ из семантического кэша (мгновенно, без LLM). "
+                           "Выключите кэш в сайдбаре, чтобы пересчитать заново.")
             render_citations(citations)
             render_found_chunks(trace_id)
 

@@ -20,7 +20,9 @@
     "chunk_size": 700,
     "chunk_overlap": 100,
     "code_chunk_lines": 60,
-    "code_overlap_lines": 10
+    "code_overlap_lines": 10,
+    "generate_questions": false,
+    "questions_per_chunk": 2
   },
   "retrieval": {
     "mode": "hybrid",
@@ -36,7 +38,9 @@
   },
   "chat": {
     "context_budget_chars": 8000,
-    "history_max_messages": 10
+    "history_max_messages": 10,
+    "use_semantic_cache": false,
+    "cache_threshold": 0.97
   },
   "ocr": {
     "engine": "easyocr",

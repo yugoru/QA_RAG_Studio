@@ -198,6 +198,7 @@ class AskRequest(BaseModel):
     collection: str | None = None  # None = искать по всем коллекциям
     compare_no_rag: bool = False  # второй ответ той же модели без контекста
     overrides: dict[str, Any] | None = None  # точечные переопределения retrieval-настроек
+    use_cache: bool | None = None  # семантический кэш; None = как в настройках
 
 
 class Citation(BaseModel):
@@ -219,6 +220,7 @@ class AskResponse(BaseModel):
     citations: list[Citation]
     trace_id: str
     usage: UsageInfo
+    cached: bool = False  # ответ взят из семантического кэша
 
 
 # ──────────────────────────────────────────────────────────────────────

@@ -217,9 +217,20 @@ class SearchService:
         where = VectorStore.build_where(
             {"collection": collection, "source_type": source_type, "doc_id": doc_id}
         )
-        return self.vector_store.query(
+        raw = self.vector_store.query(
             embedder.model_name, query_vector, top_k, where
         )
+        # doc2query: вопросы-спутники имеют id «chunk_id::qN» — сводим их
+        # к родительскому чанку, оставляя лучший score
+        best: dict[str, float] = {}
+        order: list[str] = []
+        for cid, score in raw:
+            parent = cid.split("::")[0]
+            if parent not in best:
+                order.append(parent)
+            if score > best.get(parent, -1.0):
+                best[parent] = score
+        return [(cid, best[cid]) for cid in order]
 
     def _apply_mmr(
         self,

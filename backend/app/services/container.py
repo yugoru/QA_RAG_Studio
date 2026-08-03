@@ -25,10 +25,22 @@ from backend.app.services.llm import LLMService
 from backend.app.services.loaders.registry import LoaderRegistry
 from backend.app.services.rerank import RerankService
 from backend.app.services.search import SearchService
+from backend.app.services.semantic_cache import SemanticCache
 from backend.app.services.settings_service import SettingsService
 from backend.app.services.stats import StatsService
 from backend.app.services.trace import TraceService
 from backend.app.services.vector_store import VectorStore
+
+
+class _IndexChangeNotifier:
+    """Рассылает «индекс изменился» всем, кому это важно."""
+
+    def __init__(self, *targets):
+        self.targets = targets
+
+    def mark_dirty(self) -> None:
+        for target in self.targets:
+            target.mark_dirty()
 
 
 class ServiceContainer:
@@ -60,9 +72,12 @@ class ServiceContainer:
         self.registry = LoaderRegistry()
         self.chunker = ChunkService()
         self.lexical = LexicalIndex(self.db)
+        self.semantic_cache = SemanticCache(self.paths.storage_dir / "qa_cache")
+        # При любом изменении индекса: перестроить BM25 и сбросить кэш ответов
+        index_change = _IndexChangeNotifier(self.lexical, self.semantic_cache)
         self.documents = DocumentService(
             self.db, self.vector_store, self.paths, self.registry,
-            on_index_change=self.lexical.mark_dirty,
+            on_index_change=index_change.mark_dirty,
         )
         self.ingestion = IngestionService(
             db=self.db,
@@ -71,7 +86,8 @@ class ServiceContainer:
             registry=self.registry,
             get_config=lambda: self.settings.config,
             get_embedder=self.get_embedder,
-            lexical=self.lexical,
+            lexical=index_change,
+            get_llm=self.get_llm,  # для doc2query
         )
         self.search = SearchService(
             db=self.db,
@@ -89,6 +105,8 @@ class ServiceContainer:
             history=self.history,
             get_llm=self.get_llm,
             get_config=lambda: self.settings.config,
+            cache=self.semantic_cache,
+            get_embedder=self.get_embedder,
         )
         self.stats = StatsService(self.db, self.paths, self.traces)
         self.eval = EvalService(

@@ -49,14 +49,18 @@ class ChatService:
         search: SearchService,
         trace_service: TraceService,
         history: HistoryService,
-        get_llm,     # () -> LLMService | FakeLLM
-        get_config,  # () -> AppConfig
+        get_llm,       # () -> LLMService | FakeLLM
+        get_config,    # () -> AppConfig
+        cache=None,        # SemanticCache | None
+        get_embedder=None,  # () -> Embedder (нужен только для кэша)
     ):
         self.search = search
         self.traces = trace_service
         self.history = history
         self.get_llm = get_llm
         self.get_config = get_config
+        self.cache = cache
+        self.get_embedder = get_embedder
 
     async def ask(
         self,
@@ -66,11 +70,34 @@ class ChatService:
         collection: str | None = None,
         compare_no_rag: bool = False,
         overrides: dict[str, Any] | None = None,
+        use_cache: bool | None = None,
     ) -> AsyncIterator[dict[str, Any]]:
         """Асинхронный генератор событий ответа (см. докстринг модуля)."""
         config = self.get_config()
         llm = self.get_llm()
         retrieval = self._retrieval_params(config, overrides or {})
+
+        # ── 0. Семантический кэш: не отвечали ли мы уже на этот вопрос? ──
+        cache_enabled = (
+            use_cache if use_cache is not None else config.chat.use_semantic_cache
+        )
+        # Для режима сравнения кэш не используется: там важен свежий прогон
+        cache_enabled = cache_enabled and not compare_no_rag \
+            and self.cache is not None and self.get_embedder is not None
+
+        question_embedding: list[float] | None = None
+        if cache_enabled:
+            embedder = self.get_embedder()
+            question_embedding = embedder.embed_texts([question], kind="query")[0]
+            hit = self.cache.lookup(
+                question_embedding, embedder.model_name, config.chat.cache_threshold
+            )
+            if hit is not None:
+                async for event in self._answer_from_cache(
+                    question, hit, session_id
+                ):
+                    yield event
+                return
         trace = self.traces.create(
             kind="compare" if compare_no_rag else "ask",
             question=question,
@@ -150,7 +177,20 @@ class ChatService:
             # ── 7. Сохранение ────────────────────────────────────────
             self.history.add_exchange(session_id, question, answer, citations, trace.id)
             trace_id = self.traces.save(trace)
-            yield {"type": "done", "trace_id": trace_id, "answer": answer}
+
+            # Пополняем семантический кэш (вектор вопроса уже посчитан)
+            if cache_enabled and question_embedding is not None and answer:
+                self.cache.store(
+                    question=question,
+                    question_embedding=question_embedding,
+                    embedding_model=self.get_embedder().model_name,
+                    answer=answer,
+                    citations=citations,
+                    trace_id=trace_id,
+                )
+
+            yield {"type": "done", "trace_id": trace_id, "answer": answer,
+                   "cached": False}
 
         except AppError as exc:
             self.traces.save(trace)  # даже неудачный запрос оставляет след
@@ -164,6 +204,32 @@ class ChatService:
                 "error": f"Внутренняя ошибка (id: {error_id}).",
                 "hint": "Подробности — в логах backend по этому id.",
             }
+
+    async def _answer_from_cache(
+        self, question: str, hit: dict[str, Any], session_id: str
+    ) -> AsyncIterator[dict[str, Any]]:
+        """Отдать сохранённый ответ мгновенно (с прозрачным трейсом)."""
+        trace = self.traces.create(
+            kind="ask", question=question,
+            params={"cached": True, "similarity": hit["similarity"],
+                    "cached_question": hit["cached_question"]},
+            session_id=session_id,
+        )
+        trace.start_stage("Семантический кэш")
+        trace.answer = hit["answer"]
+        trace.end_stage(similarity=hit["similarity"],
+                        cached_question=hit["cached_question"],
+                        original_trace=hit["trace_id"])
+        yield {"type": "token", "text": hit["answer"]}
+        yield {"type": "citations", "citations": hit["citations"]}
+        yield {"type": "usage", "prompt_tokens": 0, "completion_tokens": 0,
+               "estimated": False}
+        self.history.add_exchange(
+            session_id, question, hit["answer"], hit["citations"], trace.id
+        )
+        trace_id = self.traces.save(trace)
+        yield {"type": "done", "trace_id": trace_id, "answer": hit["answer"],
+               "cached": True}
 
     # ── шаги ─────────────────────────────────────────────────────────
 
