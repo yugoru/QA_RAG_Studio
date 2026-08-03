@@ -16,6 +16,8 @@ router = APIRouter(tags=["analysis"])
 class AnalyzeRequest(BaseModel):
     collection: str = Field(min_length=1)
     checks: list[str] = Field(default_factory=list)  # пусто = все критерии
+    # Подмешивать ли связанные места из остальных коллекций продукта
+    include_product_context: bool = True
 
 
 @router.get("/api/analyze/checks")
@@ -32,7 +34,10 @@ async def analyze(
     body: AnalyzeRequest, container: ServiceContainer = Depends(get_container)
 ):
     """SSE-поток отчёта: события token, notice, citations, usage, done, error."""
-    events = container.chat.analyze_collection(body.collection, body.checks)
+    events = container.chat.analyze_collection(
+        body.collection, body.checks,
+        include_product_context=body.include_product_context,
+    )
 
     async def sse_stream():
         async for event in events:

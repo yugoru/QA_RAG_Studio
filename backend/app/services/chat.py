@@ -42,9 +42,12 @@ NO_RAG_SYSTEM_PROMPT = (
     "Ты — ассистент. Ответь на вопрос пользователя своими знаниями, кратко."
 )
 
-# Бюджет контекста для анализа документации: сюда попадает ВСЯ коллекция
-# фичи (а не топ-k поиска), поэтому лимит выше обычного чатового
-ANALYSIS_BUDGET_CHARS = 24000
+# Бюджеты контекста для анализа документации. Коллекции — это фичи ОДНОГО
+# продукта, поэтому анализ читает два слоя: ВСЮ коллекцию фичи + связанные
+# места из остальных коллекций (иначе получится «анализ в вакууме»).
+ANALYSIS_FEATURE_BUDGET = 18000   # вся документация фичи
+ANALYSIS_CONTEXT_BUDGET = 6000    # связанный контекст остального продукта
+ANALYSIS_CONTEXT_TOP_K = 12       # сколько фрагментов продукта максимум брать
 
 # Критерии анализа требований: ключ → (название, что проверять)
 ANALYSIS_CHECKS: dict[str, tuple[str, str]] = {
@@ -73,11 +76,22 @@ ANALYSIS_CHECKS: dict[str, tuple[str, str]] = {
         "найди случаи, когда одна сущность называется по-разному или один "
         "термин используется в разных значениях",
     ),
+    "integration": (
+        "Интеграция с продуктом",
+        "проверь стыковку фичи с остальным продуктом (фрагменты из раздела "
+        "«Связанный контекст»): противоречия с существующими требованиями "
+        "и поведением, затронутые смежные места, расхождения терминов; "
+        "каждую находку подтверждай ссылками И на фрагмент фичи, "
+        "И на фрагмент продукта",
+    ),
 }
 
 ANALYSIS_SYSTEM_PROMPT = """\
-Ты — опытный QA-аналитик. Тебе дают фрагменты документации фичи,
-пронумерованные [1]…[n]. Проведи ревью документации по указанным критериям.
+Ты — опытный QA-аналитик. Тебе дают пронумерованные фрагменты [1]…[n]:
+сначала — документация анализируемой ФИЧИ, затем (если есть) — «Связанный
+контекст остального продукта»: места продукта, которые могут пересекаться
+с фичей. Проведи ревью документации фичи по указанным критериям,
+учитывая, как фича встраивается в существующий продукт.
 
 Правила:
 1. Опирайся ТОЛЬКО на приведённые фрагменты; ничего не выдумывай.
@@ -259,24 +273,30 @@ class ChatService:
             }
 
     async def analyze_collection(
-        self, collection: str, checks: list[str]
+        self, collection: str, checks: list[str],
+        include_product_context: bool = True,
     ) -> AsyncIterator[dict[str, Any]]:
-        """Ревью документации: вся коллекция фичи → отчёт по критериям.
+        """Ревью документации: вся коллекция фичи + связанный контекст продукта.
 
-        В отличие от ask(), здесь нет поиска: в контекст кладутся ВСЕ чанки
-        коллекции (в пределах бюджета) — противоречия и пробелы нельзя найти
-        по топ-k выдачи. События те же, что у ask() (token/citations/…).
+        Коллекции — это фичи одного продукта, поэтому анализ двухслойный:
+        1) ВСЕ чанки коллекции фичи (противоречия и пробелы нельзя найти
+           по топ-k выдачи);
+        2) связанные фрагменты из ОСТАЛЬНЫХ коллекций — по векторной
+           близости к документам фичи. Без них получится анализ в вакууме:
+           фича может внутренне быть безупречной и при этом ломать продукт.
+        События те же, что у ask() (token/citations/…), плюс notice.
         """
         llm = self.get_llm()
         selected = [key for key in checks if key in ANALYSIS_CHECKS] or list(ANALYSIS_CHECKS)
         trace = self.traces.create(
             kind="analysis",
             question=f"Анализ документации коллекции «{collection}»",
-            params={"collection": collection, "checks": selected},
+            params={"collection": collection, "checks": selected,
+                    "include_product_context": include_product_context},
         )
         try:
-            # ── 1. Вся коллекция как контекст ────────────────────────
-            trace.start_stage("Сборка документации")
+            # ── 1. Вся коллекция фичи ────────────────────────────────
+            trace.start_stage("Сборка документации фичи")
             rows = self.search.db.all_chunks(collection=collection)
             if not rows:
                 yield {
@@ -286,39 +306,60 @@ class ChatService:
                             "«Документы» и запустите индексацию.",
                 }
                 return
-            hits = [
-                {
-                    "chunk_id": row["id"], "doc_id": row["doc_id"],
-                    "filename": row["filename"], "collection": row["collection"],
-                    "source_type": row["doc_source_type"], "page": row["page"],
-                    "heading_path": row["heading_path"], "issue_key": row["issue_key"],
-                    "path": row["path"], "text": row["text"],
-                    "score": 0.0, "rank": index + 1, "pre_rerank_rank": None,
-                }
-                for index, row in enumerate(rows)
-            ]
-            context, used_hits = build_context(hits, ANALYSIS_BUDGET_CHARS)
-            truncated = len(hits) - len(used_hits)
+            feature_hits = [self._row_to_hit(row, index) for index, row in enumerate(rows)]
+            feature_context, used_feature = build_context(
+                feature_hits, ANALYSIS_FEATURE_BUDGET
+            )
+            truncated = len(feature_hits) - len(used_feature)
             if truncated:
                 yield {
                     "type": "notice",
-                    "text": f"Коллекция большая: в анализ вошло {len(used_hits)} "
-                            f"фрагментов из {len(hits)} (бюджет контекста). "
+                    "text": f"Коллекция большая: в анализ вошло {len(used_feature)} "
+                            f"фрагментов из {len(feature_hits)} (бюджет контекста). "
                             "Для полного анализа разбейте фичу на коллекции поменьше.",
                 }
-            trace.end_stage(chunks_total=len(hits), chunks_used=len(used_hits))
+            trace.end_stage(chunks_total=len(feature_hits),
+                            chunks_used=len(used_feature))
+
+            # ── 2. Связанный контекст остального продукта ────────────
+            used_product: list[dict[str, Any]] = []
+            product_context = ""
+            if include_product_context:
+                trace.start_stage("Поиск связанного контекста продукта")
+                product_hits = self._related_product_chunks(collection, rows)
+                if product_hits:
+                    product_context, used_product = build_context(
+                        product_hits, ANALYSIS_CONTEXT_BUDGET,
+                        start_number=len(used_feature) + 1,
+                    )
+                    files = sorted({h["filename"] for h in used_product})
+                    yield {
+                        "type": "notice",
+                        "text": f"🔗 К анализу подключён контекст остального "
+                                f"продукта: {len(used_product)} фрагментов из "
+                                f"{', '.join(files[:5])}"
+                                + ("…" if len(files) > 5 else ""),
+                    }
+                trace.end_stage(product_chunks=len(used_product))
+            used_hits = used_feature + used_product
             trace.chunks = used_hits
 
-            # ── 2. Задание по выбранным критериям ────────────────────
+            # ── 3. Задание по выбранным критериям ────────────────────
             criteria_text = "\n".join(
                 f"- **{ANALYSIS_CHECKS[key][0]}**: {ANALYSIS_CHECKS[key][1]}"
                 for key in selected
             )
+            user_content = f"Документация фичи «{collection}»:\n\n{feature_context}"
+            if product_context:
+                user_content += (
+                    "\n\nСвязанный контекст остального продукта "
+                    "(смежные места, на которые может влиять фича):\n\n"
+                    + product_context
+                )
+            user_content += f"\n\nПроведи ревью по критериям:\n{criteria_text}"
             messages = [
                 {"role": "system", "content": ANALYSIS_SYSTEM_PROMPT},
-                {"role": "user",
-                 "content": f"Фрагменты документации:\n\n{context}\n\n"
-                            f"Проведи ревью по критериям:\n{criteria_text}"},
+                {"role": "user", "content": user_content},
             ]
             trace.final_prompt = format_prompt_for_trace(messages)
 
@@ -355,6 +396,61 @@ class ChatService:
                 "error": f"Внутренняя ошибка (id: {error_id}).",
                 "hint": "Подробности — в логах backend по этому id.",
             }
+
+    @staticmethod
+    def _row_to_hit(row: dict[str, Any], index: int) -> dict[str, Any]:
+        """Строка chunks из SQLite → карточка-хит (как в поиске)."""
+        return {
+            "chunk_id": row["id"], "doc_id": row["doc_id"],
+            "filename": row["filename"], "collection": row["collection"],
+            "source_type": row["doc_source_type"], "page": row["page"],
+            "heading_path": row["heading_path"], "issue_key": row["issue_key"],
+            "path": row["path"], "text": row["text"],
+            "score": 0.0, "rank": index + 1, "pre_rerank_rank": None,
+        }
+
+    def _related_product_chunks(
+        self, feature_collection: str, feature_rows: list[dict[str, Any]]
+    ) -> list[dict[str, Any]]:
+        """Найти в остальных коллекциях места, связанные с фичей.
+
+        Запросов к LLM нет: для каждого документа фичи берём центр его
+        векторов (они уже посчитаны при индексации) и ищем ближайшие чанки
+        продукта за пределами коллекции фичи. Так «оплата-v2» сама притянет
+        существующие требования об оплате, смежные баги и endpoint'ы.
+        """
+        embedder = self.get_embedder() if self.get_embedder else None
+        if embedder is None:
+            return []
+        vectors = self.search.vector_store.get_embeddings(
+            [row["id"] for row in feature_rows]
+        )
+        if not vectors:
+            return []  # фича ещё не проиндексирована — контекст не построить
+
+        # Центр векторов по каждому документу фичи — отдельный «зонд»:
+        # многотемная фича даёт несколько зондов вместо одного размытого
+        probes: dict[str, list[list[float]]] = {}
+        for row in feature_rows:
+            if row["id"] in vectors:
+                probes.setdefault(row["doc_id"], []).append(vectors[row["id"]])
+
+        where = {"collection": {"$ne": feature_collection}}
+        best_scores: dict[str, float] = {}
+        for doc_vectors in probes.values():
+            dim = len(doc_vectors[0])
+            centroid = [
+                sum(vector[i] for vector in doc_vectors) / len(doc_vectors)
+                for i in range(dim)
+            ]
+            for chunk_id, score in self.search.vector_store.query(
+                embedder.model_name, centroid, top_k=5, where=where
+            ):
+                parent = chunk_id.split("::")[0]  # вопросы doc2query → чанк
+                best_scores[parent] = max(best_scores.get(parent, 0.0), score)
+
+        top = sorted(best_scores.items(), key=lambda pair: pair[1], reverse=True)
+        return self.search.hydrate(top[:ANALYSIS_CONTEXT_TOP_K])
 
     async def _answer_from_cache(
         self, question: str, hit: dict[str, Any], session_id: str
@@ -442,18 +538,19 @@ class ChatService:
 
 
 def build_context(
-    hits: list[dict[str, Any]], budget_chars: int
+    hits: list[dict[str, Any]], budget_chars: int, start_number: int = 1
 ) -> tuple[str, list[dict[str, Any]]]:
-    """Собрать нумерованный контекст [1]…[n] в пределах бюджета символов.
+    """Собрать нумерованный контекст [n]… в пределах бюджета символов.
 
     Возвращает (текст контекста, использованные чанки) — если бюджет мал,
     часть найденных чанков в промпт не попадёт, и citations строятся
-    только по вошедшим.
+    только по вошедшим. start_number позволяет продолжить сквозную
+    нумерацию во второй секции (используется в анализе документации).
     """
     parts: list[str] = []
     used: list[dict[str, Any]] = []
     total = 0
-    for number, hit in enumerate(hits, start=1):
+    for number, hit in enumerate(hits, start=start_number):
         source_bits = [hit["filename"]]
         if hit.get("page"):
             source_bits.append(f"стр. {hit['page']}")

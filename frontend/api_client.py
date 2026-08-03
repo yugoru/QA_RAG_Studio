@@ -145,12 +145,16 @@ class APIClient:
     def analysis_checks(self) -> list[dict]:
         return self._request("GET", "/api/analyze/checks")
 
-    def analyze_stream(self, collection: str, checks: list[str]) -> Iterator[dict]:
+    def analyze_stream(
+        self, collection: str, checks: list[str],
+        include_product_context: bool = True,
+    ) -> Iterator[dict]:
         """Стриминг отчёта ревью документации по коллекции."""
         try:
             with self._client.stream(
                 "POST", "/api/analyze",
-                json={"collection": collection, "checks": checks},
+                json={"collection": collection, "checks": checks,
+                      "include_product_context": include_product_context},
             ) as response:
                 if response.status_code >= 400:
                     response.read()

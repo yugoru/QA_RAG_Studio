@@ -68,6 +68,19 @@ with col2:
     )
     checks = [titles[t]["id"] for t in selected_titles]
 
+other_collections = [c for c in named if c["name"] != collection]
+include_context = st.toggle(
+    "🔗 Проверять интеграцию с остальным продуктом",
+    value=bool(other_collections),
+    disabled=not other_collections,
+    help="Коллекции — это фичи одного продукта. К документации фичи "
+         "автоматически подмешиваются связанные места из остальных коллекций "
+         "(по векторной близости) — иначе анализ будет «в вакууме»: фича "
+         "может быть внутренне безупречной и при этом ломать продукт. "
+         + ("" if other_collections
+            else "Других коллекций с документами пока нет."),
+)
+
 if st.button("🔎 Проанализировать документацию", type="primary",
              disabled=not checks):
     placeholder = st.empty()
@@ -76,7 +89,8 @@ if st.button("🔎 Проанализировать документацию", t
     trace_id = None
     error_shown = False
     try:
-        for event in client.analyze_stream(collection, checks):
+        for event in client.analyze_stream(collection, checks,
+                                           include_product_context=include_context):
             if event["type"] == "token":
                 text += event["text"]
                 placeholder.markdown(text + "▌")

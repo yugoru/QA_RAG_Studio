@@ -264,6 +264,14 @@ class SearchService:
         rescored.sort(key=lambda pair: pair[1], reverse=True)
         return rescored
 
+    def hydrate(self, scored: list[tuple[str, float]]) -> list[dict[str, Any]]:
+        """Публичная гидратация: [(chunk_id, score)] → карточки чанков.
+
+        Используется анализом документации для фрагментов «связанного
+        контекста продукта».
+        """
+        return self._hydrate(scored, {})
+
     def _hydrate(
         self, scored: list[tuple[str, float]], pre_rerank_ranks: dict[str, int]
     ) -> list[dict[str, Any]]:

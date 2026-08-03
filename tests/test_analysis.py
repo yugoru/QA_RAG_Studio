@@ -76,7 +76,8 @@ def test_analyze_streams_report_and_saves_trace(client):
     prepare_feature_collection(client)
     with client.stream(
         "POST", "/api/analyze",
-        json={"collection": "оплата-v2", "checks": ["contradictions"]},
+        json={"collection": "оплата-v2", "checks": ["contradictions"],
+              "include_product_context": False},
     ) as response:
         assert response.status_code == 200
         events = collect_sse(response)
@@ -91,6 +92,53 @@ def test_analyze_streams_report_and_saves_trace(client):
     assert trace["kind"] == "analysis"
     assert len(trace["chunks"]) == 2  # оба документа фичи попали в анализ
     assert "Непротиворечивость" in trace["final_prompt"]
+
+
+def test_analyze_pulls_related_product_context(client):
+    """Коллекции — фичи одного продукта: анализ подмешивает смежные места."""
+    prepare_feature_collection(client)
+    # «Остальной продукт»: другая коллекция со связанным (про возвраты)
+    # и посторонним документами
+    for name, content, collection in [
+        ("old-payments.md",
+         "# Старые правила\nВозврат средств покупателю занимает 30 дней "
+         "по регламенту продукта.".encode(), "продукт-ядро"),
+        ("cats.md", "# Коты\nКоты спят большую часть дня.".encode(), "продукт-ядро"),
+    ]:
+        client.post(
+            "/api/documents",
+            files=[("files", (name, content, "text/markdown"))],
+            data={"collection": collection},
+        )
+    task = client.post("/api/index", json={"all": True}).json()
+    deadline = time.time() + 30
+    while time.time() < deadline:
+        if client.get(f"/api/index/{task['task_id']}").json()["status"] == "done":
+            break
+        time.sleep(0.05)
+
+    with client.stream(
+        "POST", "/api/analyze",
+        json={"collection": "оплата-v2", "checks": ["integration"]},
+    ) as response:
+        events = collect_sse(response)
+
+    assert "error" not in events
+    # Уведомление о подключённом контексте продукта
+    notices = " ".join(e["text"] for e in events.get("notice", []))
+    assert "контекст остального продукта" in notices
+
+    trace = client.get(f"/api/trace/{events['done'][0]['trace_id']}").json()
+    collections_in_context = {c["collection"] for c in trace["chunks"]}
+    assert "оплата-v2" in collections_in_context
+    assert "продукт-ядро" in collections_in_context  # смежные места подтянулись
+    # Связанный документ про возвраты релевантнее котов
+    context_files = [c["filename"] for c in trace["chunks"]
+                     if c["collection"] == "продукт-ядро"]
+    assert "old-payments.md" in context_files
+    assert "Связанный контекст остального продукта" in trace["final_prompt"]
+    # Сквозная нумерация: номера фрагментов не дублируются
+    assert len(trace["chunks"]) == len({c["chunk_id"] for c in trace["chunks"]})
 
 
 def test_ollama_pull_requires_ollama_provider(client):
