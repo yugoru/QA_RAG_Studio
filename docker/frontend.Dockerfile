@@ -13,6 +13,7 @@ ENV PATH="/app/.venv/bin:$PATH"
 
 COPY frontend frontend
 COPY config config
+COPY docs docs
 COPY .streamlit .streamlit
 
 EXPOSE 8501

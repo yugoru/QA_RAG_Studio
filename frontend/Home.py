@@ -71,6 +71,9 @@ with step3:
 
 st.divider()
 
+st.page_link("pages/9_📖_Учебник.py",
+             label="📖 Учебник по RAG — как всё устроено и «почему это, а не то»")
+
 with st.expander("📦 Примеры данных для занятия"):
     st.markdown(
         "- `examples/poem/` — оригинальная кумулятивная поэма: показывает, что "
