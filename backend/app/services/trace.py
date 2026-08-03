@@ -15,6 +15,7 @@ import time
 import uuid
 from typing import Any
 
+from backend.app.core.constants import TRACE_MAX_RECORDS
 from backend.app.models.db import Database
 
 
@@ -88,7 +89,14 @@ class TraceService:
 
     def save(self, trace: TraceBuilder) -> str:
         self.db.save_trace(trace.to_row())
+        # Ретеншн: трейсы содержат полные промпты и куски документов,
+        # бесконечно копить их не нужно
+        self.db.prune_traces(TRACE_MAX_RECORDS)
         return trace.id
+
+    def clear(self) -> None:
+        """Удалить все трейсы (кнопка на странице «Статистика»)."""
+        self.db.delete_all_traces()
 
     def get(self, trace_id: str) -> dict[str, Any] | None:
         row = self.db.get_trace(trace_id)

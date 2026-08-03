@@ -275,6 +275,7 @@ qa-rag-studio/
 |---|---|---|
 | **OpenAI** | `OPENAI_API_KEY` в `.env` | platform.openai.com → API keys |
 | **DeepSeek** | `DEEPSEEK_API_KEY` в `.env` | platform.deepseek.com; модель `deepseek-chat` |
+| **Kimi (Moonshot)** | `KIMI_API_KEY` в `.env` | platform.moonshot.ai; модель `kimi-latest` (для platform.moonshot.cn поменяйте base_url на `https://api.moonshot.cn/v1` в поле Custom base URL) |
 | **Ollama** | не нужен | `docker compose --profile local-llm up`, затем `docker compose exec ollama ollama pull qwen2.5:7b-instruct` |
 | **LM Studio** | не нужен | запустите Local Server в LM Studio (порт 1234) |
 | **Custom** | `CUSTOM_LLM_API_KEY` (если нужен) | любой OpenAI-совместимый endpoint: корпоративный прокси, vLLM, LiteLLM |
@@ -303,7 +304,32 @@ qa-rag-studio/
 
 Больше случаев — в [docs/troubleshooting.md](docs/troubleshooting.md).
 
+## 🔒 Приватность и безопасность
+
+- **Что и куда уходит.** Наружу отправляются только фрагменты, попавшие
+  в промпт, — и только выбранному вами LLM/эмбеддинг-провайдеру.
+  В офлайн-режиме не уходит ничего. Телеметрии нет (у Chroma отключена).
+- **Что хранится локально.** Трейсы содержат полные промпты и куски ваших
+  документов — это удобно для отладки и это же надо помнить, работая
+  с чувствительными данными. Хранятся последние 1000 трейсов; удалить все —
+  кнопка на «📊 Статистике» или `DELETE /api/traces`; «Удалить всё» —
+  в Danger zone.
+- **Доступ к API.** По умолчанию backend рассчитан на localhost и работает
+  без авторизации. Если выставляете его за пределы своей машины — задайте
+  `API_AUTH_TOKEN` в `.env`: все запросы (кроме `/api/health`) начнут
+  требовать `Authorization: Bearer <токен>`, frontend подхватит токен
+  автоматически. CORS по умолчанию ограничен localhost
+  (переопределяется `CORS_ORIGINS`).
+- **Лимиты загрузки.** 100 МБ на файл, 500 МБ и 2000 файлов на распакованный
+  zip — защита от случайного исчерпания диска и памяти.
+- **Ключи.** Только в `.env`; в настройки, экспорт профиля и API не попадают.
+
 ## ❓ FAQ
+
+**Как поставить uv на Windows?** Надёжнее всего через pip:
+`python -m pip install uv`, дальше либо `uv ...` (если Scripts в PATH),
+либо всегда работающее `python -m uv ...` — например,
+`python -m uv run pytest`.
 
 Развёрнутые ответы на вопросы вида «почему X, а не Y» (SQLite или Postgres,
 Chroma или FAISS, зачем BM25 при векторах, почему RRF, почему temperature 0

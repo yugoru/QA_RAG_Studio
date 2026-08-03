@@ -25,3 +25,16 @@ jobs:
 
       - name: Тесты
         run: uv run pytest -v
+
+  # Аудит зависимостей: не блокирует сборку (учебный проект),
+  # но показывает известные уязвимости в PR
+  dependency-audit:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v3
+      - name: Установка зависимостей
+        run: uv sync --group dev
+      - name: pip-audit
+        run: uv run --with pip-audit pip-audit

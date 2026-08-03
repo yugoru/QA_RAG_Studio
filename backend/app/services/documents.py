@@ -32,8 +32,11 @@ from backend.app.models.db import Database
 from backend.app.services.loaders.registry import LoaderRegistry
 from backend.app.services.vector_store import VectorStore
 
-# Файлы больше этого размера пропускаем при распаковке zip
-MAX_ZIP_MEMBER_BYTES = 20 * 1024 * 1024
+# Ограничения загрузки — защита от случайного исчерпания памяти и диска
+MAX_UPLOAD_FILE_BYTES = 100 * 1024 * 1024   # один загружаемый файл
+MAX_ZIP_MEMBER_BYTES = 20 * 1024 * 1024     # один файл внутри архива
+MAX_ZIP_TOTAL_BYTES = 500 * 1024 * 1024     # архив в распакованном виде
+MAX_ZIP_MEMBERS = 2000                      # число файлов в архиве
 
 
 class DocumentService:
@@ -125,6 +128,13 @@ class DocumentService:
                 f"Формат «.{extension}» не поддерживается.",
                 hint="Поддерживаются: " + ", ".join(sorted(SUPPORTED_EXTENSIONS)),
             )
+        if len(content) > MAX_UPLOAD_FILE_BYTES:
+            raise AppError(
+                f"Файл «{filename}» слишком большой "
+                f"({len(content) // (1024 * 1024)} МБ).",
+                hint=f"Лимит — {MAX_UPLOAD_FILE_BYTES // (1024 * 1024)} МБ на файл. "
+                     "Большие документы разбейте на части.",
+            )
 
         sha256 = hashlib.sha256(content).hexdigest()
 
@@ -191,6 +201,7 @@ class DocumentService:
         """
         result: list[tuple[str, bytes]] = []
         allowed = SUPPORTED_EXTENSIONS | CODE_EXTENSIONS
+        total_bytes = 0
         with zipfile.ZipFile(io.BytesIO(zip_bytes)) as archive:
             for info in archive.infolist():
                 if info.is_dir():
@@ -204,6 +215,18 @@ class DocumentService:
                 if info.file_size > MAX_ZIP_MEMBER_BYTES:
                     logger.warning("Пропущен слишком большой файл из zip: {}", info.filename)
                     continue
+                if len(result) >= MAX_ZIP_MEMBERS:
+                    raise AppError(
+                        f"В архиве больше {MAX_ZIP_MEMBERS} подходящих файлов.",
+                        hint="Разбейте архив на части или уберите лишние каталоги.",
+                    )
+                total_bytes += info.file_size
+                if total_bytes > MAX_ZIP_TOTAL_BYTES:
+                    raise AppError(
+                        "Архив слишком большой в распакованном виде "
+                        f"(лимит {MAX_ZIP_TOTAL_BYTES // (1024 * 1024)} МБ).",
+                        hint="Разбейте архив на части.",
+                    )
                 result.append((info.filename, archive.read(info)))
         return result
 

@@ -211,6 +211,21 @@ class Database:
         """Удалить документ и его чанки (каскадом)."""
         self._execute("DELETE FROM documents WHERE id = ?", (doc_id,))
 
+    def reset_stuck_documents(self) -> int:
+        """Сбросить документы, зависшие в промежуточных статусах.
+
+        Вызывается при старте приложения: если backend перезапустили
+        посреди индексации, задача пропала вместе с процессом, и документы
+        остались бы «индексируются» навсегда.
+        """
+        cur = self._execute(
+            """UPDATE documents
+               SET status = 'uploaded',
+                   error = 'Индексация была прервана перезапуском — запустите её заново.'
+               WHERE status IN ('parsing', 'ocr', 'chunking', 'indexing')"""
+        )
+        return cur.rowcount
+
     # ── chunks ───────────────────────────────────────────────────────
 
     def replace_chunks(self, doc_id: str, chunks: list[dict[str, Any]]) -> None:
@@ -377,6 +392,18 @@ class Database:
     def get_trace(self, trace_id: str) -> dict[str, Any] | None:
         rows = self._query("SELECT * FROM query_traces WHERE id = ?", (trace_id,))
         return dict(rows[0]) if rows else None
+
+    def prune_traces(self, keep_last: int) -> None:
+        """Оставить только keep_last последних трейсов (ретеншн приватных данных)."""
+        self._execute(
+            """DELETE FROM query_traces WHERE id NOT IN (
+                 SELECT id FROM query_traces ORDER BY created_at DESC LIMIT ?
+               )""",
+            (keep_last,),
+        )
+
+    def delete_all_traces(self) -> None:
+        self._execute("DELETE FROM query_traces")
 
     def recent_traces(self, limit: int = 20) -> list[dict[str, Any]]:
         rows = self._query(

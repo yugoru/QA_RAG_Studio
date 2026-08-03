@@ -36,7 +36,9 @@ class LLMSettings(BaseModel):
     base_url можно переопределить вручную для пресета «custom».
     """
 
-    provider: Literal["openai", "deepseek", "ollama", "lmstudio", "custom", "fake"] = "ollama"
+    provider: Literal[
+        "openai", "deepseek", "kimi", "ollama", "lmstudio", "custom", "fake"
+    ] = "ollama"
     base_url: str | None = None
     model: str = "qwen2.5:7b-instruct"
     temperature: float = Field(0.0, ge=0.0, le=2.0)
@@ -136,6 +138,7 @@ class Secrets(BaseSettings):
 
     openai_api_key: str = ""
     deepseek_api_key: str = ""
+    kimi_api_key: str = ""
     custom_llm_api_key: str = ""
     embeddings_api_key: str = ""
 
@@ -189,6 +192,15 @@ LLM_PRESETS: dict[str, LLMPreset] = {
         base_url="https://api.deepseek.com/v1",
         secret_field="deepseek_api_key",
         default_model="deepseek-chat",
+        needs_key=True,
+    ),
+    "kimi": LLMPreset(
+        title="Kimi (Moonshot AI)",
+        # Международный endpoint; для platform.moonshot.cn задайте
+        # base_url https://api.moonshot.cn/v1 вручную в Настройках → LLM
+        base_url="https://api.moonshot.ai/v1",
+        secret_field="kimi_api_key",
+        default_model="kimi-latest",
         needs_key=True,
     ),
     "ollama": LLMPreset(

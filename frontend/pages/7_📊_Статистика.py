@@ -67,3 +67,15 @@ else:
     if chosen:
         st.session_state["last_trace_id"] = trace_options[chosen]
         st.switch_page("pages/8_🔍_Трейс_запроса.py")
+
+    st.caption(
+        "Трейсы хранят полные промпты и фрагменты документов (последние 1000). "
+        "Работали с чувствительными данными — очистите их."
+    )
+    if st.button("🧹 Удалить все трейсы"):
+        try:
+            client.clear_traces()
+            st.success("Трейсы удалены")
+            st.rerun()
+        except APIError as exc:
+            show_error(exc)

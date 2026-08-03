@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import asyncio
 import re
+import uuid
 from collections.abc import AsyncIterator
 from typing import Any
 
@@ -154,10 +155,15 @@ class ChatService:
         except AppError as exc:
             self.traces.save(trace)  # даже неудачный запрос оставляет след
             yield {"type": "error", "error": exc.message, "hint": exc.hint}
-        except Exception as exc:
-            logger.exception("Ошибка в конвейере чата")
+        except Exception:
+            error_id = uuid.uuid4().hex[:8]
+            logger.exception("Ошибка в конвейере чата [{}]", error_id)
             self.traces.save(trace)
-            yield {"type": "error", "error": str(exc), "hint": ""}
+            yield {
+                "type": "error",
+                "error": f"Внутренняя ошибка (id: {error_id}).",
+                "hint": "Подробности — в логах backend по этому id.",
+            }
 
     # ── шаги ─────────────────────────────────────────────────────────
 

@@ -126,3 +126,10 @@ def recent_traces(
     limit: int = 20, container: ServiceContainer = Depends(get_container)
 ) -> list[TraceListItem]:
     return [TraceListItem(**t) for t in container.traces.recent(limit)]
+
+
+@router.delete("/api/traces")
+def clear_traces(container: ServiceContainer = Depends(get_container)) -> dict:
+    """Удалить все трейсы (в них хранятся полные промпты и куски документов)."""
+    container.traces.clear()
+    return {"cleared": "traces"}

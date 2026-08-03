@@ -41,6 +41,13 @@ class ServiceContainer:
         self.db = Database(self.paths.storage_dir / "app.db")
         self.vector_store = VectorStore(self.paths.storage_dir / "chroma")
 
+        # Если приложение перезапустили посреди индексации — вернуть
+        # зависшие документы в понятное состояние
+        stuck = self.db.reset_stuck_documents()
+        if stuck:
+            from loguru import logger
+            logger.warning("Сброшено документов, зависших в индексации: {}", stuck)
+
         # ── настройки ────────────────────────────────────────────────
         self.settings = SettingsService(self.paths, self.secrets, self.db)
 

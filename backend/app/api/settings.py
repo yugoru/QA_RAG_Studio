@@ -43,15 +43,26 @@ def update_settings(
     return _settings_out(container)
 
 
+# Версия формата профиля: поднимаем при несовместимых изменениях AppConfig
+PROFILE_VERSION = 1
+
+
 @router.get("/api/settings/export")
 def export_profile(container: ServiceContainer = Depends(get_container)) -> dict[str, Any]:
-    return container.settings.export_profile()
+    return {"profile_version": PROFILE_VERSION, **container.settings.export_profile()}
 
 
 @router.post("/api/settings/import", response_model=SettingsOut)
 def import_profile(
     body: dict[str, Any], container: ServiceContainer = Depends(get_container)
 ) -> SettingsOut:
+    version = body.pop("profile_version", PROFILE_VERSION)
+    if version > PROFILE_VERSION:
+        raise AppError(
+            f"Профиль создан более новой версией приложения (формат {version}).",
+            hint="Обновите QA RAG Studio или экспортируйте профиль заново "
+                 "из текущей версии.",
+        )
     container.settings.import_profile(body)
     return _settings_out(container)
 

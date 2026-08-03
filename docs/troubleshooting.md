@@ -72,6 +72,29 @@ chunk_size: факт, разрезанный пополам, не находит
 Judge требует работающего LLM: проверьте ключ/провайдера. Ошибки judge
 не валят прогон — метрика просто остаётся пустой.
 
+## Бэкап и перенос данных
+
+Все данные backend живут в двух местах: именованный volume `app-storage`
+(SQLite + Chroma) и папка `./documents` (загруженные файлы).
+
+Бэкап volume в архив:
+
+```bash
+docker run --rm -v qa_rag_studio_app-storage:/data -v "$PWD:/backup" \
+  alpine tar czf /backup/app-storage-backup.tgz -C /data .
+```
+
+Восстановление на другой машине (или после `docker volume rm`):
+
+```bash
+docker run --rm -v qa_rag_studio_app-storage:/data -v "$PWD:/backup" \
+  alpine tar xzf /backup/app-storage-backup.tgz -C /data
+```
+
+Папку `./documents` копируйте как обычные файлы. Кэш моделей (`hf-cache`)
+бэкапить не нужно — модели скачаются заново. После восстановления просто
+`docker compose up`.
+
 ## Производительность
 
 **Каждый запрос в лаборатории с reranker — секунды.**

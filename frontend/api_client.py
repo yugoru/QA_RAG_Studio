@@ -29,7 +29,13 @@ class APIError(Exception):
 class APIClient:
     def __init__(self, base_url: str | None = None, timeout: float = 600.0):
         self.base_url = (base_url or os.getenv("BACKEND_URL", DEFAULT_BACKEND_URL)).rstrip("/")
-        self._client = httpx.Client(base_url=self.base_url, timeout=timeout)
+        # Если backend защищён токеном (API_AUTH_TOKEN в .env) —
+        # frontend подхватывает тот же токен из окружения
+        headers = {}
+        token = os.getenv("API_AUTH_TOKEN", "")
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
+        self._client = httpx.Client(base_url=self.base_url, timeout=timeout, headers=headers)
 
     # ── низкоуровневые помощники ─────────────────────────────────────
 
@@ -141,6 +147,9 @@ class APIClient:
 
     def recent_traces(self, limit: int = 20) -> list[dict]:
         return self._request("GET", "/api/traces", params={"limit": limit})
+
+    def clear_traces(self) -> dict:
+        return self._request("DELETE", "/api/traces")
 
     # ── настройки ────────────────────────────────────────────────────
 
