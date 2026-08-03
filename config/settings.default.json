@@ -22,7 +22,10 @@
     "code_chunk_lines": 60,
     "code_overlap_lines": 10,
     "generate_questions": false,
-    "questions_per_chunk": 2
+    "questions_per_chunk": 2,
+    "enrich_chunks": false,
+    "detect_conflicts": false,
+    "generate_summaries": false
   },
   "retrieval": {
     "mode": "hybrid",

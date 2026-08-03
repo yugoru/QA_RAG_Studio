@@ -210,6 +210,16 @@ with tab_chunk:
                               int(chunking["chunk_overlap"]), 10,
                               help="Хвост предыдущего чанка попадает в начало "
                                    "следующего — мысль на границе не теряется.")
+    enrich = st.toggle(
+        "📎 Контекстное обогащение чанков",
+        value=config["chunking"].get("enrich_chunks", False),
+        help="При индексации LLM дописывает к каждому чанку 1–2 предложения "
+             "о том, из какого документа/раздела он и о чём, — и вектор "
+             "считается по обогащённому тексту. Фрагменты перестают быть "
+             "«вырванными из контекста» и находятся точнее. "
+             "⚠️ Требует работающего LLM (вместе с doc2query — один общий "
+             "вызов на чанк).",
+    )
     doc2query = st.toggle(
         "🧠 Генерировать вопросы к чанкам (doc2query)",
         value=config["chunking"].get("generate_questions", False),
@@ -219,9 +229,27 @@ with tab_chunk:
              "⚠️ Требует работающего LLM и удорожает индексацию "
              "(один LLM-вызов на чанк).",
     )
+    conflicts = st.toggle(
+        "⚠️ Детектор противоречий при индексации",
+        value=config["chunking"].get("detect_conflicts", False),
+        help="Новые чанки сверяются с ближайшими по смыслу фрагментами других "
+             "документов; подозрительные пары проверяет LLM, и конфликт "
+             "(«новая редакция противоречит старому регламенту») подсвечивается "
+             "прямо в результатах индексации. ⚠️ До 6 LLM-вызовов на документ.",
+    )
+    summaries = st.toggle(
+        "🗂 Сводка коллекции (обзорный чанк)",
+        value=config["chunking"].get("generate_summaries", False),
+        help="После индексации LLM обновляет документ «[Сводка] <коллекция>» — "
+             "широкие вопросы («о чём эта документация?») находят сводку, "
+             "а не случайный фрагмент. Один LLM-вызов на коллекцию.",
+    )
     if st.button("💾 Сохранить Chunking", type="primary"):
         save({"chunking": {"chunk_size": chunk_size, "chunk_overlap": chunk_overlap,
-                           "generate_questions": doc2query}})
+                           "generate_questions": doc2query,
+                           "enrich_chunks": enrich,
+                           "detect_conflicts": conflicts,
+                           "generate_summaries": summaries}})
 
 # ── Retrieval ────────────────────────────────────────────────────────
 

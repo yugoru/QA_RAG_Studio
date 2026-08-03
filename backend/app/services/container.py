@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from backend.app.core.settings import AppPaths, Secrets
 from backend.app.models.db import Database
+from backend.app.services.autotune import AutotuneService
 from backend.app.services.chat import ChatService
 from backend.app.services.chunking import ChunkService
 from backend.app.services.documents import DocumentService
@@ -109,6 +110,12 @@ class ServiceContainer:
             get_embedder=self.get_embedder,
         )
         self.stats = StatsService(self.db, self.paths, self.traces)
+        self.autotune = AutotuneService(
+            settings_service=self.settings,
+            ingestion=self.ingestion,
+            eval_service=None,  # eval создаётся ниже, ссылка ставится после
+            db=self.db,
+        )
         self.eval = EvalService(
             chat=self.chat,
             search=self.search,
@@ -116,6 +123,7 @@ class ServiceContainer:
             get_config=lambda: self.settings.config,
             get_llm=self.get_llm,
         )
+        self.autotune.eval = self.eval
 
     # ── фабрики с кэшем: настройки могли поменяться в рантайме ───────
 

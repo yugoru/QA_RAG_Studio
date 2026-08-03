@@ -83,6 +83,20 @@ class ChunkingSettings(BaseModel):
     # и удорожает индексацию (один LLM-вызов на чанк).
     generate_questions: bool = False
     questions_per_chunk: int = Field(2, ge=1, le=3)
+    # Контекстное обогащение (contextual retrieval): LLM дописывает к чанку
+    # 1–2 предложения о том, из какого документа и раздела он и о чём, —
+    # и вектор считается по обогащённому тексту. Лечит «вырванность» чанка
+    # из контекста («он», «эта функция» начинают находиться по смыслу).
+    # Если включено вместе с generate_questions — контекст и вопросы
+    # генерируются ОДНИМ LLM-вызовом на чанк.
+    enrich_chunks: bool = False
+    # Детектор противоречий: при индексации новые чанки сверяются
+    # с ближайшими существующими из ДРУГИХ документов; подозрительные пары
+    # проверяет LLM, конфликты подсвечиваются в результатах индексации.
+    detect_conflicts: bool = False
+    # Сводка коллекции: после индексации LLM обновляет обзорный чанк
+    # «[Сводка] <коллекция>» — широкие вопросы находят его, а не случайный кусок.
+    generate_summaries: bool = False
 
 
 class RetrievalSettings(BaseModel):
@@ -321,6 +335,7 @@ def index_fingerprint(config: AppConfig) -> str:
         "chunk_size": config.chunking.chunk_size,
         "chunk_overlap": config.chunking.chunk_overlap,
         "generate_questions": config.chunking.generate_questions,
+        "enrich_chunks": config.chunking.enrich_chunks,
         "embedding_provider": config.embeddings.provider,
         "embedding_model": config.embeddings.active_model,
     }

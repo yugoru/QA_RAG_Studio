@@ -125,6 +125,7 @@ class IndexFileProgress(BaseModel):
     filename: str
     status: str  # pending|parsing|ocr|chunking|embedding|done|error|skipped
     error: str | None = None
+    warnings: list[str] = Field(default_factory=list)
 
 
 class IndexProgress(BaseModel):

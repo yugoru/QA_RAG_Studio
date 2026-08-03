@@ -2,6 +2,7 @@
 
 from fastapi import APIRouter, Depends
 from fastapi.responses import PlainTextResponse
+from pydantic import BaseModel, Field
 
 from backend.app.api.deps import get_container
 from backend.app.core.errors import AppError
@@ -59,3 +60,29 @@ def export_report(
     run_id: str, container: ServiceContainer = Depends(get_container)
 ) -> str:
     return container.eval.export_markdown(run_id)
+
+
+# ── автоподбор настроек ──────────────────────────────────────────────
+
+
+class AutotuneRequest(BaseModel):
+    dataset: str
+    collection: str | None = None
+    max_experiments: int = Field(8, ge=2, le=30)
+
+
+@router.post("/api/autotune")
+def start_autotune(
+    body: AutotuneRequest, container: ServiceContainer = Depends(get_container)
+) -> dict:
+    task_id = container.autotune.start(
+        body.dataset, body.collection, body.max_experiments
+    )
+    return {"task_id": task_id}
+
+
+@router.get("/api/autotune/{task_id}")
+def autotune_progress(
+    task_id: str, container: ServiceContainer = Depends(get_container)
+) -> dict:
+    return container.autotune.progress(task_id)

@@ -168,6 +168,72 @@ if "last_eval_report" in st.session_state:
 # ── сравнение прогонов «до/после» ────────────────────────────────────
 
 st.divider()
+with st.expander("🎯 Автоподбор настроек под ваши документы"):
+    st.caption(
+        "Цикл «мутация → замер → оставить/откатить»: система перебирает "
+        "настройки (chunk_size, режим поиска, top_k…), гоняет выбранный "
+        "датасет после каждого изменения и оставляет только улучшения. "
+        "Датасет замораживается на весь цикл. ⚠️ Каждый эксперимент — "
+        "полный прогон датасета (и переиндексация для части параметров): "
+        "это время и деньги на API."
+    )
+    tune_col1, tune_col2, tune_col3 = st.columns([1.4, 1.2, 1])
+    with tune_col1:
+        tune_dataset = st.selectbox("Датасет-мерило", builtin or ["—"],
+                                    key="tune_dataset")
+    with tune_col2:
+        tune_collection_choice = st.selectbox(
+            "Коллекция", ["— все —", *collections], key="tune_collection")
+        tune_collection = (None if tune_collection_choice == "— все —"
+                           else tune_collection_choice)
+    with tune_col3:
+        tune_budget = st.slider("Бюджет экспериментов", 2, 20, 8)
+
+    if st.button("🎯 Запустить автоподбор", disabled=not builtin):
+        try:
+            st.session_state["autotune_task"] = client.start_autotune(
+                tune_dataset, tune_collection, tune_budget)
+        except APIError as exc:
+            show_error(exc)
+
+    tune_task = st.session_state.get("autotune_task")
+    if tune_task:
+        import time as _time
+        status_box = st.empty()
+        table_box = st.empty()
+        while True:
+            try:
+                tp = client.autotune_progress(tune_task)
+            except APIError as exc:
+                show_error(exc)
+                st.session_state.pop("autotune_task", None)
+                break
+            with status_box.container():
+                st.markdown(f"**{tp['stage'] or 'запуск'}** · базовый балл: "
+                            f"`{tp['baseline_score']}` → лучший: "
+                            f"`{tp['best_score']}`")
+            if tp["experiments"]:
+                table_box.dataframe(pd.DataFrame([
+                    {"Параметр": e["param"], "Значение": str(e["value"]),
+                     "Балл": e["score"],
+                     "Решение": "✅ оставлено" if e["kept"] else "↩️ откат",
+                     "Ошибка": e["error"] or ""}
+                    for e in tp["experiments"]
+                ]), use_container_width=True, hide_index=True)
+            if tp["status"] in ("done", "error"):
+                st.session_state.pop("autotune_task", None)
+                if tp["status"] == "done":
+                    st.success(
+                        f"Готово: балл {tp['baseline_score']} → {tp['best_score']}. "
+                        "Лучшие настройки уже применены и сохранены "
+                        "(посмотреть — в Настройках)."
+                    )
+                else:
+                    show_error(APIError(tp["error"] or "Автоподбор прерван"))
+                break
+            _time.sleep(3)
+
+st.divider()
 st.subheader("Сравнение прогонов «до/после»")
 st.caption("Учебный сценарий: поменяли chunk_size → переиндексировали → "
            "прогнали датасет ещё раз → сравнили метрики.")

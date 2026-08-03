@@ -235,6 +235,17 @@ class APIClient:
     def run_eval(self, **params: Any) -> dict:
         return self._request("POST", "/api/eval/run", json=params)
 
+    def start_autotune(self, dataset: str, collection: str | None,
+                       max_experiments: int) -> str:
+        return self._request(
+            "POST", "/api/autotune",
+            json={"dataset": dataset, "collection": collection,
+                  "max_experiments": max_experiments},
+        )["task_id"]
+
+    def autotune_progress(self, task_id: str) -> dict:
+        return self._request("GET", f"/api/autotune/{task_id}")
+
     def eval_reports(self) -> list[dict]:
         return self._request("GET", "/api/eval/reports")
 

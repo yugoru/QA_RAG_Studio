@@ -124,7 +124,8 @@ if task_id:
         with files_placeholder.container():
             rows = [
                 {"Файл": f["filename"], "Статус": status_label(f["status"]),
-                 "Ошибка": f["error"] or ""}
+                 "Ошибка": f["error"] or "",
+                 "⚠️": "; ".join(f.get("warnings") or [])}
                 for f in progress["files"]
             ]
             st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
