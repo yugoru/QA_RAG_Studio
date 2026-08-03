@@ -13,7 +13,8 @@ services:
       context: .
       dockerfile: docker/backend.Dockerfile
     ports:
-      - "8000:8000"
+      # Хост-порт настраивается в .env (BACKEND_PORT), если 8000 занят
+      - "${BACKEND_PORT:-8000}:8000"
     env_file:
       - path: .env
         required: false   # приложение стартует и без единого ключа
@@ -44,7 +45,7 @@ services:
       context: .
       dockerfile: docker/frontend.Dockerfile
     ports:
-      - "8501:8501"
+      - "${FRONTEND_PORT:-8501}:8501"
     environment:
       BACKEND_URL: "http://backend:8000"
     volumes:

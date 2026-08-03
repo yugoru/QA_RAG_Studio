@@ -138,9 +138,20 @@ class DocumentService:
 
         sha256 = hashlib.sha256(content).hexdigest()
 
-        # Дедупликация: точно такой же файл уже есть — ничего не делаем
+        # Дедупликация: точно такой же файл уже есть — ничего не делаем.
+        # Но если файл на диске пропал (удалили вручную) — восстанавливаем
+        # его из загружаемого содержимого и просим переиндексацию.
         existing_same_content = self.db.find_document_by_sha256(sha256, collection)
         if existing_same_content is not None:
+            stored = Path(existing_same_content["stored_path"])
+            if not stored.exists():
+                stored.parent.mkdir(parents=True, exist_ok=True)
+                stored.write_bytes(content)
+                self.db.update_document(
+                    existing_same_content["id"], status="uploaded", error=None
+                )
+                logger.info("Файл восстановлен на диске: {}", stored.name)
+                return self.db.get_document(existing_same_content["id"]), True
             return existing_same_content, True
 
         # Тот же файл, но содержимое изменилось — обновляем документ,
