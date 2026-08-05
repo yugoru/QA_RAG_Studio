@@ -110,7 +110,9 @@ class RetrievalSettings(BaseModel):
     mmr_lambda: float = Field(0.5, ge=0.0, le=1.0)
     mmr_candidates: int = Field(20, ge=1, le=100, description="Сколько кандидатов брать для MMR")
     use_reranker: bool = False
-    reranker_model: str = "BAAI/bge-reranker-v2-m3"
+    # Лёгкий многоязычный кросс-энкодер (~0.5 ГБ, быстрый на CPU).
+    # Точнее, но тяжелее: BAAI/bge-reranker-v2-m3 (~2.3 ГБ, секунды на запрос)
+    reranker_model: str = "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1"
     rerank_candidates: int = Field(20, ge=1, le=100, description="Сколько кандидатов реранкуем")
 
 

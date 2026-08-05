@@ -64,9 +64,12 @@ with params_col, st.container(border=True):
         mmr_lambda = 0.5
     use_reranker = st.toggle(
         "Reranker — точная дорасстановка",
-        help="⚠️ CrossEncoder читает запрос и каждый чанк вместе — точнее, "
-             "но модель ~2 ГБ и заметно медленнее. Первый запуск скачает модель.",
+        help="CrossEncoder читает запрос и каждый чанк вместе — точнее "
+             "быстрого сравнения векторов, но медленнее.",
     )
+    if use_reranker:
+        st.caption("⏳ Первое включение скачивает модель (~0.5 ГБ) — "
+                   "первый запрос может идти несколько минут, дальше быстро.")
 
 with query_col:
     query = st.text_input(

@@ -6,9 +6,10 @@
 такая: дешёвый поиск отбирает ~20 кандидатов, дорогой reranker
 расставляет их по-настоящему.
 
-Честное предупреждение (оно же показано в UI): модель реранкера
-(например BAAI/bge-reranker-v2-m3) весит ~2 ГБ и на CPU обрабатывает
-запрос заметно дольше секунды. По умолчанию reranker выключен.
+Честная цена (она же показана в UI): даже лёгкая модель по умолчанию
+(~0.5 ГБ) добавляет время на каждый запрос, а точная
+BAAI/bge-reranker-v2-m3 — это ~2.3 ГБ и секунды на CPU.
+По умолчанию reranker выключен.
 """
 
 from __future__ import annotations
@@ -24,6 +25,11 @@ class RerankService:
     def __init__(self, model_name: str):
         self.model_name = model_name
         self._model = None
+        import threading
+
+        # Лаборатория шлёт несколько запросов подряд — модель должна
+        # загружаться один раз, а не тремя потоками одновременно
+        self._lock = threading.Lock()
 
     def rerank(self, query: str, passages: list[str]) -> list[float]:
         """Оценить пары (запрос, чанк). Больше score — релевантнее."""
@@ -34,6 +40,10 @@ class RerankService:
         return [float(s) for s in scores]
 
     def _get_model(self):
+        with self._lock:
+            return self._load_model()
+
+    def _load_model(self):
         if self._model is None:
             try:
                 from sentence_transformers import CrossEncoder

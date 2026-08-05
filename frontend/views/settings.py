@@ -272,7 +272,8 @@ with tab_retrieval:
     with col2:
         use_reranker = st.toggle(
             "Reranker по умолчанию", value=retrieval["use_reranker"],
-            help="⚠️ Модель ~2 ГБ, на CPU добавляет секунды к каждому запросу.",
+            help="По умолчанию лёгкая модель (~0.5 ГБ). Точнее, но тяжелее: "
+                 "BAAI/bge-reranker-v2-m3 (~2.3 ГБ, секунды на запрос на CPU).",
         )
         reranker_model = st.text_input("Модель реранкера",
                                        value=retrieval["reranker_model"])
