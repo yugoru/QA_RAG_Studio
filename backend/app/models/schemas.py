@@ -198,6 +198,7 @@ class AskRequest(BaseModel):
     use_history: bool = False
     collection: str | None = None  # None = искать по всем коллекциям
     compare_no_rag: bool = False  # второй ответ той же модели без контекста
+    no_rag: bool = False  # ответ ТОЛЬКО модели, без retrieval (запрос напрямую)
     overrides: dict[str, Any] | None = None  # точечные переопределения retrieval-настроек
     use_cache: bool | None = None  # семантический кэш; None = как в настройках
 

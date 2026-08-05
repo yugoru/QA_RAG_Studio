@@ -173,6 +173,23 @@ async def test_compare_no_rag_produces_second_answer(chat_env):
     assert no_rag != main_answer
 
 
+async def test_no_rag_mode_skips_retrieval_entirely(chat_env):
+    """Режим «без RAG»: вопрос уходит модели напрямую, без поиска."""
+    events = await collect_events(
+        chat_env["chat"], question="Как выполняется оплата заказа?", no_rag=True
+    )
+    assert "error" not in events
+    answer = "".join(e["text"] for e in events["token"])
+    assert "без документов" in answer  # FakeLLM отвечает «из головы»
+    assert events["citations"][0]["citations"] == []  # источников нет
+    assert events["done"][0]["no_rag"] is True
+
+    trace = chat_env["traces"].get(events["done"][0]["trace_id"])
+    assert trace["params"]["no_rag"] is True
+    assert trace["chunks"] == []  # retrieval не выполнялся
+    assert "Фрагменты" not in trace["final_prompt"]  # документов в промпте нет
+
+
 async def test_usage_event_present(chat_env):
     events = await collect_events(chat_env["chat"], question="оплата")
     assert events["usage"][0]["prompt_tokens"] > 0

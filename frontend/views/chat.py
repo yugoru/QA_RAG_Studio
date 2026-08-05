@@ -28,11 +28,6 @@ with st.sidebar:
              "с учётом предыдущих сообщений (query rewriting). "
              "Переписанный вопрос виден в трейсе.",
     )
-    compare_no_rag = st.toggle(
-        "Сравнить с ответом без RAG", value=False,
-        help="Тот же вопрос уйдёт той же модели БЕЗ найденных документов — "
-             "наглядно видно, что даёт RAG.",
-    )
     use_cache = st.toggle(
         "⚡ Кэш ответов", value=False,
         help="Повторный (по смыслу) вопрос отвечается мгновенно из кэша. "
@@ -46,7 +41,23 @@ with st.sidebar:
         )
     except APIError:
         pass
-    if st.button("🧹 Очистить диалог", use_container_width=True):
+messages = st.session_state.setdefault("chat_messages", [])
+
+# ── панель управления прямо над чатом (видна и при свёрнутом сайдбаре) ──
+
+mode_col, clear_col = st.columns([4, 1])
+with mode_col:
+    mode = st.radio(
+        "Режим ответа",
+        ["📚 По документам (RAG)", "🤖 Без RAG — модель напрямую", "⚖️ Сравнить оба"],
+        horizontal=True,
+        label_visibility="collapsed",
+        help="«Без RAG» отправляет вопрос напрямую выбранной модели "
+             "(OpenAI/DeepSeek/Ollama…) без поиска по документам — "
+             "наглядно видно, что модель отвечает «из головы».",
+    )
+with clear_col:
+    if st.button("🧹 Очистить", use_container_width=True):
         st.session_state["chat_messages"] = []
         try:
             client.clear_history("ui-chat")
@@ -54,7 +65,8 @@ with st.sidebar:
             pass
         st.rerun()
 
-messages = st.session_state.setdefault("chat_messages", [])
+no_rag = mode.startswith("🤖")
+compare_no_rag = mode.startswith("⚖️")
 
 # ── отрисовка истории ────────────────────────────────────────────────
 
@@ -105,8 +117,11 @@ for message in messages:
         else:
             st.markdown(message["content"])
         if message["role"] == "assistant":
-            render_citations(message.get("citations", []))
-            render_found_chunks(message.get("trace_id"))
+            if message.get("was_no_rag"):
+                st.caption("🤖 Ответ модели БЕЗ документов (RAG выключен)")
+            else:
+                render_citations(message.get("citations", []))
+                render_found_chunks(message.get("trace_id"))
             if message.get("trace_id"):
                 st.caption(f"trace: `{message['trace_id']}`")
 
@@ -133,6 +148,7 @@ if question:
         answer_no_rag = None
         trace_id = None
         from_cache = False
+        was_no_rag = False
         error_shown = False
         try:
             for event in client.ask_stream(
@@ -142,6 +158,7 @@ if question:
                 collection=collection,
                 compare_no_rag=compare_no_rag,
                 use_cache=use_cache,
+                no_rag=no_rag,
             ):
                 if event["type"] == "token":
                     answer_text += event["text"]
@@ -153,6 +170,7 @@ if question:
                 elif event["type"] == "done":
                     trace_id = event["trace_id"]
                     from_cache = event.get("cached", False)
+                    was_no_rag = event.get("no_rag", False)
                 elif event["type"] == "error":
                     show_error(APIError(event["error"], event.get("hint", "")))
                     error_shown = True
@@ -175,8 +193,13 @@ if question:
             if from_cache:
                 st.caption("⚡ Ответ из семантического кэша (мгновенно, без LLM). "
                            "Выключите кэш в сайдбаре, чтобы пересчитать заново.")
-            render_citations(citations)
-            render_found_chunks(trace_id)
+            if was_no_rag:
+                st.caption("🤖 Ответ модели БЕЗ документов (RAG выключен) — "
+                           "проверить нечем: источников нет.")
+                render_citations(citations)
+            else:
+                render_citations(citations)
+                render_found_chunks(trace_id)
 
             messages.append(
                 {
@@ -185,6 +208,7 @@ if question:
                     "citations": citations,
                     "trace_id": trace_id,
                     "answer_no_rag": answer_no_rag,
+                    "was_no_rag": was_no_rag,
                 }
             )
             if trace_id:

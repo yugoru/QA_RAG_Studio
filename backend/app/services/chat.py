@@ -137,10 +137,21 @@ class ChatService:
         compare_no_rag: bool = False,
         overrides: dict[str, Any] | None = None,
         use_cache: bool | None = None,
+        no_rag: bool = False,
     ) -> AsyncIterator[dict[str, Any]]:
         """Асинхронный генератор событий ответа (см. докстринг модуля)."""
         config = self.get_config()
         llm = self.get_llm()
+
+        # ── Режим «без RAG»: вопрос уходит модели напрямую, без поиска ──
+        # Учебный режим: наглядно показывает, что модель отвечает
+        # «из головы» — сравните с ответом по документам
+        if no_rag:
+            async for event in self._answer_without_rag(
+                llm, question, session_id, use_history, config
+            ):
+                yield event
+            return
         retrieval = self._retrieval_params(config, overrides or {})
 
         # ── 0. Семантический кэш: не отвечали ли мы уже на этот вопрос? ──
@@ -453,6 +464,54 @@ class ChatService:
 
         top = sorted(best_scores.items(), key=lambda pair: pair[1], reverse=True)
         return self.search.hydrate(top[:ANALYSIS_CONTEXT_TOP_K])
+
+    async def _answer_without_rag(
+        self, llm, question: str, session_id: str, use_history: bool, config
+    ) -> AsyncIterator[dict[str, Any]]:
+        """Чистый вызов модели: без retrieval, без документов, без citations."""
+        trace = self.traces.create(
+            kind="ask", question=question,
+            params={"no_rag": True}, session_id=session_id,
+        )
+        try:
+            messages = [{"role": "system", "content": NO_RAG_SYSTEM_PROMPT}]
+            if use_history:
+                messages.extend(self.history.recent_dialogue(
+                    session_id, config.chat.history_max_messages
+                ))
+            messages.append({"role": "user", "content": question})
+            trace.final_prompt = format_prompt_for_trace(messages)
+
+            trace.start_stage("Ответ модели напрямую (без RAG)")
+            answer_parts: list[str] = []
+            usage: dict[str, Any] = {}
+            async for event_type, payload in llm.generate_stream(messages):
+                if event_type == "token":
+                    answer_parts.append(payload)
+                    yield {"type": "token", "text": payload}
+                elif event_type == "usage":
+                    usage = payload
+            answer = "".join(answer_parts).strip()
+            trace.end_stage(answer_chars=len(answer))
+            trace.answer = answer
+            trace.usage = usage
+
+            yield {"type": "citations", "citations": []}
+            yield {"type": "usage", **usage}
+            self.history.add_exchange(session_id, question, answer, [], trace.id)
+            trace_id = self.traces.save(trace)
+            yield {"type": "done", "trace_id": trace_id, "answer": answer,
+                   "cached": False, "no_rag": True}
+        except AppError as exc:
+            self.traces.save(trace)
+            yield {"type": "error", "error": exc.message, "hint": exc.hint}
+        except Exception:
+            error_id = uuid.uuid4().hex[:8]
+            logger.exception("Ошибка ответа без RAG [{}]", error_id)
+            self.traces.save(trace)
+            yield {"type": "error",
+                   "error": f"Внутренняя ошибка (id: {error_id}).",
+                   "hint": "Подробности — в логах backend по этому id."}
 
     async def _answer_from_cache(
         self, question: str, hit: dict[str, Any], session_id: str

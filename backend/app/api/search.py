@@ -70,6 +70,7 @@ async def ask(body: AskRequest, container: ServiceContainer = Depends(get_contai
         compare_no_rag=body.compare_no_rag,
         overrides=body.overrides,
         use_cache=body.use_cache,
+        no_rag=body.no_rag,
     )
 
     if body.stream:
