@@ -20,45 +20,68 @@ st.caption(
 client = get_client()
 stale_index_banner()
 
-# ── параметры ────────────────────────────────────────────────────────
+# ── запрос слева, параметры поиска справа (на виду, не в сайдбаре) ───
 
-with st.sidebar:
-    st.subheader("Параметры поиска")
+query_col, params_col = st.columns([2.4, 1.2], gap="large")
+
+with params_col, st.container(border=True):
+    st.markdown("**⚙️ Параметры поиска**")
     try:
         collections = [c["name"] for c in client.list_collections()]
     except APIError:
         collections = []
-    collection_choice = st.selectbox("Коллекция", ["— все —", *collections])
-    collection = None if collection_choice == "— все —" else collection_choice
-    source_labels = {
-        "generic": "Документы", "api": "OpenAPI", "jira": "Jira",
-        "confluence": "Confluence", "code": "Код", "scan": "Сканы",
-    }
-    source_choice = st.selectbox(
-        "Тип источника", ["— все —", *source_labels],
-        format_func=lambda s: source_labels.get(s, s),
-    )
-    source_type = None if source_choice == "— все —" else source_choice
+    filter_col1, filter_col2 = st.columns(2)
+    with filter_col1:
+        collection_choice = st.selectbox("Коллекция", ["— все —", *collections])
+        collection = None if collection_choice == "— все —" else collection_choice
+    with filter_col2:
+        source_labels = {
+            "generic": "Документы", "api": "OpenAPI", "jira": "Jira",
+            "confluence": "Confluence", "code": "Код", "scan": "Сканы",
+        }
+        source_choice = st.selectbox(
+            "Тип источника", ["— все —", *source_labels],
+            format_func=lambda s: source_labels.get(s, s),
+        )
+        source_type = None if source_choice == "— все —" else source_choice
     top_k = st.slider("top_k (сколько чанков)", 1, 20, 5)
     threshold = st.number_input(
-        "Порог score (0 = выключен)", min_value=0.0, max_value=1.0, value=0.0, step=0.05,
-        help="Чанки со score ниже порога отбрасываются (актуален для векторного режима).",
+        "Порог score (0 = выключен)", min_value=0.0, max_value=1.0,
+        value=0.0, step=0.05,
+        help="Чанки со score ниже порога отбрасываются "
+             "(актуален для векторного режима).",
     )
-    st.divider()
     use_mmr = st.toggle(
         "MMR — разнообразие выдачи",
-        help="Maximal Marginal Relevance: следующий чанк выбирается и релевантным, "
-             "и непохожим на уже выбранные. Лечит выдачу из «пяти копий одного и того же».",
+        help="Maximal Marginal Relevance: следующий чанк выбирается "
+             "и релевантным, и непохожим на уже выбранные. Лечит выдачу "
+             "из «пяти копий одного и того же».",
     )
-    mmr_lambda = st.slider("λ MMR (1 = чистая релевантность)", 0.0, 1.0, 0.5, 0.05,
-                           disabled=not use_mmr)
+    if use_mmr:
+        mmr_lambda = st.slider("λ MMR (1 = чистая релевантность)",
+                               0.0, 1.0, 0.5, 0.05)
+    else:
+        mmr_lambda = 0.5
     use_reranker = st.toggle(
         "Reranker — точная дорасстановка",
-        help="⚠️ CrossEncoder читает запрос и каждый чанк вместе — точнее, но "
-             "модель ~2 ГБ и заметно медленнее. Первый запуск скачает модель.",
+        help="⚠️ CrossEncoder читает запрос и каждый чанк вместе — точнее, "
+             "но модель ~2 ГБ и заметно медленнее. Первый запуск скачает модель.",
     )
 
-query = st.text_input("Запрос", placeholder="Например: какие баги связаны с оплатой?")
+with query_col:
+    query = st.text_input(
+        "Запрос", placeholder="Например: какие баги связаны с оплатой?"
+    )
+    if not query:
+        st.info(
+            "Введите запрос. Хорошие примеры для сравнения режимов "
+            "(на shop-датасете):\n"
+            "- `SHOP-101` — точный термин: BM25 попадает сразу, векторный "
+            "может промахнуться;\n"
+            "- `клиент не может расплатиться` — перефразировка: векторный "
+            "найдёт документы про оплату, BM25 — почти ничего;\n"
+            "- `правила возврата денег` — гибрид соберёт лучшее из обоих."
+        )
 
 if query:
     filters = {"collection": collection, "source_type": source_type}
@@ -117,11 +140,3 @@ if query:
                                 f"`{hit['text'][:80]}…`")
         except APIError as exc:
             show_error(exc)
-else:
-    st.info(
-        "Введите запрос. Хорошие примеры для сравнения режимов (на shop-датасете):\n"
-        "- `SHOP-101` — точный термин: BM25 попадает сразу, векторный может промахнуться;\n"
-        "- `клиент не может расплатиться` — перефразировка: векторный найдёт документы "
-        "про оплату, BM25 — почти ничего;\n"
-        "- `правила возврата денег` — гибрид соберёт лучшее из обоих."
-    )
