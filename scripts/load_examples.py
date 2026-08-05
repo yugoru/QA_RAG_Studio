@@ -62,6 +62,17 @@ def main() -> None:
         if path.is_file():
             upload(client, path, "shop")
 
+    # Мета-демо: учебник как коллекция — выберите «учебник» в чате
+    # и разговаривайте с ним («зачем нужен overlap?», «почему без LangChain?»)
+    print("Загружаю учебник (коллекция «учебник» — с ним можно чатиться)...")
+    for path in [
+        ROOT / "docs" / "rag-textbook.md",
+        ROOT / "README.md",
+        ROOT / "docs" / "architecture.md",
+        ROOT / "docs" / "troubleshooting.md",
+    ]:
+        upload(client, path, "учебник")
+
     if args.no_index:
         print("Готово (без индексации).")
         return
