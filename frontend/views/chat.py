@@ -15,13 +15,6 @@ stale_index_banner()
 
 with st.sidebar:
     st.subheader("Параметры диалога")
-    try:
-        collections = [c["name"] for c in client.list_collections()]
-    except APIError:
-        collections = []
-    collection_choice = st.selectbox("Коллекция", ["— все —", *collections])
-    collection = None if collection_choice == "— все —" else collection_choice
-
     use_history = st.toggle(
         "Учитывать историю диалога", value=False,
         help="Вопрос «а какие у него сроки?» будет переписан в самостоятельный "
@@ -45,17 +38,33 @@ messages = st.session_state.setdefault("chat_messages", [])
 
 # ── панель управления прямо над чатом (видна и при свёрнутом сайдбаре) ──
 
-mode_col, clear_col = st.columns([4, 1])
-with mode_col:
-    mode = st.radio(
-        "Режим ответа",
-        ["📚 По документам (RAG)", "🤖 Без RAG — модель напрямую", "⚖️ Сравнить оба"],
-        horizontal=True,
+mode = st.radio(
+    "Режим ответа",
+    ["📚 По документам (RAG)", "🤖 Без RAG — модель напрямую", "⚖️ Сравнить оба"],
+    horizontal=True,
+    label_visibility="collapsed",
+    help="«Без RAG» отправляет вопрос напрямую выбранной модели "
+         "(OpenAI/DeepSeek/Ollama…) без поиска по документам — "
+         "наглядно видно, что модель отвечает «из головы».",
+)
+no_rag = mode.startswith("🤖")
+compare_no_rag = mode.startswith("⚖️")
+
+scope_col, clear_col = st.columns([4, 1])
+with scope_col:
+    try:
+        collections = [c["name"] for c in client.list_collections()]
+    except APIError:
+        collections = []
+    collection_choice = st.selectbox(
+        "Где искать", ["— по всем документам —", *collections],
         label_visibility="collapsed",
-        help="«Без RAG» отправляет вопрос напрямую выбранной модели "
-             "(OpenAI/DeepSeek/Ollama…) без поиска по документам — "
-             "наглядно видно, что модель отвечает «из головы».",
+        disabled=no_rag,
+        help="Чат по всем документам сразу или только по одному проекту "
+             "(коллекции). В режиме «Без RAG» поиск не выполняется.",
     )
+    collection = (None if collection_choice == "— по всем документам —"
+                  else collection_choice)
 with clear_col:
     if st.button("🧹 Очистить", use_container_width=True):
         st.session_state["chat_messages"] = []
@@ -64,9 +73,6 @@ with clear_col:
         except APIError:
             pass
         st.rerun()
-
-no_rag = mode.startswith("🤖")
-compare_no_rag = mode.startswith("⚖️")
 
 # ── отрисовка истории ────────────────────────────────────────────────
 
