@@ -1,4 +1,6 @@
-# 🧪 QA RAG Studio
+# 🧪 QA RAG Studio: учебный RAG для тестировщиков
+
+> **In English.** A learning RAG app built with FastAPI and Streamlit. Upload documents and get an assistant that answers with links to the sources. Every step (parsing, chunking, embeddings, hybrid search, prompt, generation) is visible in the code and in the UI. Can run offline. Documentation is in Russian.
 
 **Учебное RAG-приложение курса «ИИ в тестировании»: загрузите документы —
 получите корпоративного ассистента, который отвечает по ним со ссылками на источники.**
@@ -41,8 +43,8 @@ API-ключ и загрузить документы своей компани�
 **Шаг 1. Скачайте проект:**
 
 ```bash
-git clone https://github.com/<ваш-логин>/qa-rag-studio.git
-cd qa-rag-studio
+git clone https://github.com/yugoru/QA_RAG_Studio.git
+cd QA_RAG_Studio
 ```
 
 **Шаг 2. Поднимите приложение** — выберите один из двух режимов.
@@ -420,6 +422,18 @@ MMR — 30.
 | 🎓 [Эрмита](https://ermita.one/) | ✈️ [Телеграм-канал](https://t.me/ermita_one) | 🥷 [QA Hacking](https://qahacking.ru/) |
 |---|---|---|
 | Курсы, тесты и тренажёры для тестировщиков на ermita.one. | Канал Эрмиты: анонсы курсов, новости и материалы для QA. | Ещё тренажёры для тестировщиков: практика поиска багов. |
+
+## Другие инструменты для QA
+
+- [qa_kit](https://github.com/yugoru/qa_kit) - локальный тренажёр в Docker: REST, GraphQL, gRPC, SOAP, Kafka, PostgreSQL
+- [aiqa-triage](https://github.com/yugoru/aiqa-triage) - ИИ-триаж падений автотестов по JUnit XML и Allure
+- [qa-agent-harness](https://github.com/yugoru/qa-agent-harness) - готовая обвязка AI-агентов для репозитория автотестов
+- [qaguru-ai-autotests-template](https://github.com/yugoru/qaguru-ai-autotests-template) - шаблон автотестов UI + API для работы с AI-агентом
+- [qa-ai-lab](https://github.com/yugoru/qa-ai-lab) - локальная LLM и генераторы тест-кейсов
+- [allure-styleguide-ru](https://github.com/yugoru/allure-styleguide-ru) - стайлгайд и линтер Allure-отчётов на русском
+- [QA_Postman_Utils](https://github.com/yugoru/QA_Postman_Utils) - Postman-скрипты: ИНН, СНИЛС, карты, счета
+
+Автор: [Юлия Горшкова](https://github.com/yugoru), [GradeBuilder S.L.](https://gradebuilder.eu/en/).
 
 ## 📄 Лицензия
 
